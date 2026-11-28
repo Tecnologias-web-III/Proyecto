@@ -2,13 +2,19 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../modules/auth/AuthContext";
 
-const enlaces = [
-  { to: "/dashboard", label: "Inicio", end: true },
-  { to: "/infraestructura", label: "Reportes" },
-  { to: "/nutricion", label: "Salud" },
-  { to: "/medicamentos", label: "Botiquín" },
+const enlacesCiudadanos = [
+  { to: "/", label: "Inicio", end: true },
+  { to: "/reportes", label: "Reportes" },
+  { to: "/salud", label: "Salud" },
+  { to: "/botiquin", label: "Botiquín" },
   { to: "/tramites", label: "Trámites" },
-  { to: "/acerca-de", label: "Acerca de" },
+  { to: "/about", label: "Acerca de" },
+];
+
+const enlacesAdministrativos = [
+  { to: "/", label: "Inicio", end: true },
+  { to: "/admin", label: "Gestión Institucional" },
+  { to: "/about", label: "Acerca de" },
 ];
 
 export function Navbar() {
@@ -27,9 +33,7 @@ export function Navbar() {
 
   const nombre = userData?.nombre || user.displayName || user.email || "Ciudadano";
   const photoURL = userData?.photoURL || user.photoURL;
-  const enlacesVisibles = esAdmin
-    ? [...enlaces, { to: "/admin", label: "Gestión Institucional" }]
-    : enlaces;
+  const enlacesVisibles = esAdmin ? enlacesAdministrativos : enlacesCiudadanos;
 
   const handleLogout = async () => {
     await logout();
@@ -39,7 +43,7 @@ export function Navbar() {
   return (
     <header className={`navbar${menuOpen ? " menu-open" : ""}`}>
       <div className="navbar-inner">
-        <Link to="/dashboard" className="navbar-brand" aria-label="Costa Rica Conecta, inicio">
+        <Link to="/" className="navbar-brand" aria-label="Costa Rica Conecta, inicio">
           <img src="/img/Favicon.png" alt="" className="brand-logo" />
           <span>Costa Rica Conecta</span>
         </Link>

@@ -150,6 +150,218 @@ function resumenSalud(citas, metas) {
   return resumen.join(" · ") || "Sin datos recientes de IMC o hidratación";
 }
 
+const CONFIGURACION_ESTADISTICAS = {
+  admin_municipal: {
+    area: "Infraestructura",
+    colecciones: ["tramites_comunidad", "reportes_infraestructura"],
+  },
+  admin_salud: {
+    area: "Nutrición",
+    colecciones: ["tramites_comunidad", "citas_nutricionales"],
+  },
+  admin_farmacia: {
+    area: "Farmacia",
+    colecciones: ["tramites_comunidad", "medicamentos_usuario"],
+  },
+};
+
+const DESCRIPCIONES_ENTE = {
+  admin_municipal: "Supervisa reportes de infraestructura y trámites comunitarios.",
+  admin_salud: "Da seguimiento a citas, nutrición y trámites comunitarios.",
+  admin_farmacia: "Administra la supervisión farmacéutica y los trámites comunitarios.",
+};
+
+function grupoEstado(registro) {
+  const estado = normalizarTexto(registro.estado ?? registro.status ?? registro.estatus ?? "pendiente");
+  if (estadosFinalizados.has(estado)) return "Resueltos";
+  if (["registrada", "pendiente", "nueva", "nuevo"].includes(estado)) return "Pendientes";
+  return "En proceso";
+}
+
+function prioridadEstadistica(registro) {
+  const prioridad = normalizarTexto(
+    registro.prioridad ?? registro.severidad ?? registro.nivelSeveridad ?? registro.severity,
+  );
+  if (prioridad === "alta") return "Alta";
+  if (prioridad === "media") return "Media";
+  if (prioridad === "baja") return "Baja";
+  return "";
+}
+
+function GraficaBarras({ titulo, items, leyenda }) {
+  const ancho = 680;
+  const alto = 300;
+  const izquierda = 54;
+  const derecha = 18;
+  const arriba = 24;
+  const abajo = 238;
+  const anchoGrafica = ancho - izquierda - derecha;
+  const altoGrafica = abajo - arriba;
+  const paso = Math.max(1, Math.ceil(Math.max(0, ...items.map((item) => item.valor)) / 4));
+  const maximo = paso * 4;
+  const anchoCategoria = anchoGrafica / Math.max(items.length, 1);
+  const anchoBarra = Math.min(46, anchoCategoria * 0.48);
+
+  return (
+    <article className="dashboard-chart-card">
+      <h3>{titulo}</h3>
+      <svg
+        className="dashboard-bar-chart"
+        viewBox={`0 0 ${ancho} ${alto}`}
+        role="img"
+        aria-label={`${titulo}: ${items.map((item) => `${item.label}, ${item.valor}`).join("; ")}`}
+      >
+        {Array.from({ length: 5 }, (_, indice) => {
+          const valor = paso * (4 - indice);
+          const y = arriba + (altoGrafica * indice) / 4;
+          return (
+            <g key={valor}>
+              <line x1={izquierda} x2={ancho - derecha} y1={y} y2={y} className="dashboard-chart-gridline" />
+              <text x={izquierda - 9} y={y + 4} textAnchor="end" className="dashboard-chart-axis-label">{valor}</text>
+            </g>
+          );
+        })}
+        <line x1={izquierda} x2={izquierda} y1={arriba} y2={abajo} className="dashboard-chart-axis" />
+        <line x1={izquierda} x2={ancho - derecha} y1={abajo} y2={abajo} className="dashboard-chart-axis" />
+        {items.map((item, indice) => {
+          const centro = izquierda + anchoCategoria * (indice + 0.5);
+          const altura = (item.valor / maximo) * altoGrafica;
+          const y = abajo - altura;
+          const etiquetas = item.label.split(" ");
+          return (
+            <g key={item.label}>
+              <rect
+                x={centro - anchoBarra / 2}
+                y={y}
+                width={anchoBarra}
+                height={altura}
+                fill={item.color}
+                className="dashboard-chart-bar"
+              />
+              <text x={centro} y={Math.max(arriba + 13, y - 8)} textAnchor="middle" className="dashboard-chart-value">{item.valor}</text>
+              <text x={centro} y={abajo + 20} textAnchor="middle" className="dashboard-chart-category">
+                {etiquetas.map((etiqueta, linea) => (
+                  <tspan key={`${etiqueta}-${linea}`} x={centro} dy={linea ? 13 : 0}>{etiqueta}</tspan>
+                ))}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <ul className="dashboard-chart-legend">
+        {leyenda.map((item) => (
+          <li key={item.label}>
+            <span style={{ backgroundColor: item.color }} />
+            {item.label}
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+function EstadisticasDashboard({
+  esAdmin,
+  datosEnte,
+  errorDatosEnte,
+  cargandoDatosEnte,
+  datosGenerales,
+  reportesActivos,
+  citas,
+  medicamentos,
+  tramitesActivos,
+  errores,
+}) {
+  const nombre = esAdmin ? "Estadísticas del Ente" : "Estadísticas del Sistema";
+  const registrosEnte = Object.values(datosEnte?.colecciones || {}).flat();
+  const registrosGenerales = Object.values(datosGenerales).flatMap((item) => item || []);
+  const cargandoGeneral = Object.keys(datosIniciales).some((clave) =>
+    datosGenerales[clave] === null && !errores[clave],
+  );
+  const errorGeneral = Object.values(errores).some(Boolean);
+  const cargando = esAdmin ? cargandoDatosEnte : cargandoGeneral;
+  const error = esAdmin ? errorDatosEnte : errorGeneral;
+
+  let primeraGrafica;
+  let segundaGrafica;
+  if (esAdmin) {
+    const estados = [
+      { label: "Pendientes", color: "#114b72" },
+      { label: "En proceso", color: "#327590" },
+      { label: "Resueltos", color: "#137a6b" },
+    ];
+    const prioridades = [
+      { label: "Alta", color: "#114b72" },
+      { label: "Media", color: "#327590" },
+      { label: "Baja", color: "#137a6b" },
+    ];
+    primeraGrafica = {
+      titulo: "Casos por estado",
+      items: estados.map((item) => ({
+        ...item,
+        valor: registrosEnte.filter((registro) => grupoEstado(registro) === item.label).length,
+      })),
+      leyenda: estados,
+    };
+    segundaGrafica = {
+      titulo: "Casos por prioridad",
+      items: prioridades.map((item) => ({
+        ...item,
+        valor: registrosEnte.filter((registro) => prioridadEstadistica(registro) === item.label).length,
+      })),
+      leyenda: prioridades,
+    };
+  } else {
+    const servicios = [
+      { label: "Reportes", valor: reportesActivos.length, color: "#114b72" },
+      { label: "Salud", valor: citas.length, color: "#137a6b" },
+      { label: "Botiquín", valor: medicamentos.length, color: "#114b72" },
+      { label: "Trámites", valor: tramitesActivos, color: "#137a6b" },
+    ];
+    const estadoGeneral = [
+      { label: "Activos", color: "#114b72" },
+      { label: "Cerrados", color: "#137a6b" },
+    ];
+    primeraGrafica = {
+      titulo: "Registros por servicio",
+      items: servicios,
+      leyenda: [
+        { label: "Participación y trámites", color: "#114b72" },
+        { label: "Salud y bienestar", color: "#137a6b" },
+      ],
+    };
+    segundaGrafica = {
+      titulo: "Estado de los registros",
+      items: estadoGeneral.map((item) => ({
+        ...item,
+        valor: registrosGenerales.filter((registro) =>
+          (item.label === "Activos") === registroActivo(registro),
+        ).length,
+      })),
+      leyenda: estadoGeneral,
+    };
+  }
+
+  return (
+    <section className="dashboard-section dashboard-statistics" aria-labelledby="statistics-heading">
+      <div className="section-heading">
+        <h2 id="statistics-heading">{nombre}</h2>
+        <p>{esAdmin ? "Casos asignados al área institucional." : "Actividad registrada en los servicios disponibles."}</p>
+      </div>
+      {cargando ? (
+        <p className="dashboard-statistics-message" role="status">Cargando estadísticas en tiempo real...</p>
+      ) : error ? (
+        <p className="dashboard-statistics-message dashboard-statistics-error" role="alert">No se pudieron cargar todas las estadísticas.</p>
+      ) : (
+        <div className="dashboard-charts-grid">
+          <GraficaBarras {...primeraGrafica} />
+          <GraficaBarras {...segundaGrafica} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 const datosIniciales = {
   reportes: null,
   citas: null,
@@ -159,12 +371,15 @@ const datosIniciales = {
 };
 
 export function DashboardPage() {
-  const { user, userData, esAdmin, nombreEnte } = useAuth();
+  const { user, userData, esAdmin, nombreEnte, rol } = useAuth();
   const [datos, setDatos] = useState(datosIniciales);
   const [errores, setErrores] = useState({});
+  const [datosEstadisticasEnte, setDatosEstadisticasEnte] = useState(null);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || esAdmin) {
+      setDatos(datosIniciales);
+      setErrores({});
       return undefined;
     }
 
@@ -202,7 +417,49 @@ export function DashboardPage() {
     ];
 
     return () => observadores.forEach((dejarDeObservar) => dejarDeObservar());
-  }, [user]);
+  }, [user, esAdmin]);
+
+  useEffect(() => {
+    const configuracion = CONFIGURACION_ESTADISTICAS[rol];
+    if (!user || !esAdmin || !configuracion) {
+      setDatosEstadisticasEnte(null);
+      return undefined;
+    }
+
+    setDatosEstadisticasEnte({ colecciones: {}, cargando: true, error: false });
+    const suscripciones = configuracion.colecciones.map((nombreColeccion) => {
+      const referencia = collection(db, nombreColeccion);
+      const fuente = nombreColeccion === "tramites_comunidad"
+        ? query(referencia, where("area", "==", configuracion.area))
+        : referencia;
+      return onSnapshot(
+        fuente,
+        (snapshot) => {
+          setDatosEstadisticasEnte((actual) => {
+            const colecciones = {
+              ...(actual?.colecciones || {}),
+              [nombreColeccion]: snapshot.docs.map((documento) => documento.data()),
+            };
+            return {
+              colecciones,
+              cargando: Object.keys(colecciones).length < configuracion.colecciones.length,
+              error: actual?.error || false,
+            };
+          });
+        },
+        (error) => {
+          console.error(`Error al cargar estadísticas de ${nombreColeccion}:`, error);
+          setDatosEstadisticasEnte((actual) => ({
+            ...actual,
+            cargando: false,
+            error: true,
+          }));
+        },
+      );
+    });
+
+    return () => suscripciones.forEach((cancelar) => cancelar());
+  }, [user, esAdmin, rol]);
 
   const reportes = datos.reportes || [];
   const reportesActivos = reportes.filter(registroActivo);
@@ -319,103 +576,117 @@ export function DashboardPage() {
 
   return (
     <div className="page-container dashboard-page">
-      <section className="dashboard-hero">
-        <div className="hero-copy">
-          <span className="eyebrow">
-            {esAdmin ? nombreEnte : "Portal Ciudadano"}
-          </span>
-          <h1>
-            Bienvenido/a, {userData?.nombre || user?.displayName || "Ciudadano"}
-          </h1>
-          <p>
-            Conecta con los servicios de tu comunidad y da seguimiento a tus
-            gestiones en un solo lugar.
-          </p>
-          <div className="hero-actions">
-            <a href="#modules" className="btn-primary">
-              Explorar servicios
-            </a>
-            <Link
-              to={esAdmin ? "/admin" : "/perfil"}
-              className="btn-secondary hero-secondary-button"
-            >
-              {esAdmin ? "Gestión Institucional" : "Mi perfil"}
+      {esAdmin ? (
+        <>
+          <header className="dashboard-admin-hero">
+            <div>
+              <span className="eyebrow">{nombreEnte}</span>
+              <h1>Gestión Institucional</h1>
+              <p>{DESCRIPCIONES_ENTE[rol]}</p>
+            </div>
+            <Link to="/admin" className="btn-primary">
+              Ir a Gestión Institucional
             </Link>
-          </div>
-        </div>
-        <div className="hero-visual">
-          <img src={imagenHero} alt="Paisaje de Costa Rica" />
-        </div>
-      </section>
-
-      <section className="dashboard-section" aria-labelledby="summary-heading">
-        <div className="section-heading">
-          <h2 id="summary-heading">Resumen general</h2>
-        </div>
-        <div className="metrics-grid">
-          {resumen.map((item) => {
-            return (
-              <article className={`metric-card ${item.clase}`} key={item.href}>
-                <div className="metric-heading">
-                  <span className={`metric-tag theme-${item.tema}`}>
-                    {item.etiqueta}
-                  </span>
-                </div>
-                <p className="metric-value">
-                  {errores[item.claveError]
-                    ? "—"
-                    : datos[item.claveError] === null
-                      ? "…"
-                      : item.total}
-                </p>
-                <p
-                  className={`metric-description${item.alerta ? " is-warning" : ""}`}
-                >
-                  {errores[item.claveError]
-                    ? "No se pudieron cargar los datos."
-                    : datos[item.claveError] === null
-                      ? "Cargando datos en tiempo real..."
-                      : item.descripcion}
-                </p>
-                <Link to={item.href} className="card-link">
-                  {item.accion}
-                </Link>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section
-        className="dashboard-section modules-section"
-        id="modules"
-        aria-labelledby="modules-heading"
-      >
-        <div className="section-heading">
-          <h2 id="modules-heading">Nuestros servicios</h2>
-        </div>
-        <div className="modules-grid">
-          {modulos.map((modulo) => (
-            <article className="module-card" key={modulo.href}>
-              <div
-                className={`module-image ${modulo.clase}`}
-                style={{ "--module-image": `url("${modulo.imagen}")` }}
-                aria-hidden="true"
-              />
-              <div className="module-card-content">
-                <span className={`module-category theme-${modulo.tema}`}>
-                  {modulo.categoria}
-                </span>
-                <h3>{modulo.titulo}</h3>
-                <p>{modulo.descripcion}</p>
-                <Link to={modulo.href} className="module-action">
-                  {modulo.accion}
+          </header>
+          <EstadisticasDashboard
+            esAdmin
+            datosEnte={datosEstadisticasEnte}
+            errorDatosEnte={Boolean(datosEstadisticasEnte?.error)}
+            cargandoDatosEnte={!datosEstadisticasEnte || datosEstadisticasEnte.cargando}
+            datosGenerales={datos}
+            reportesActivos={reportesActivos}
+            citas={citas}
+            medicamentos={medicamentos}
+            tramitesActivos={tramitesActivos}
+            errores={errores}
+          />
+        </>
+      ) : (
+        <>
+          <section className="dashboard-hero dashboard-hero-full">
+            <div className="hero-copy">
+              <span className="eyebrow">PORTAL CIUDADANO</span>
+              <h1>Bienvenido/a, {userData?.nombre || user?.displayName || "Ciudadano"}</h1>
+              <p>
+                Conecta con los servicios de tu comunidad y da seguimiento a tus
+                gestiones en un solo lugar.
+              </p>
+              <div className="hero-actions">
+                <a href="#modules" className="btn-primary">Explorar servicios</a>
+                <Link to="/perfil" className="btn-secondary hero-secondary-button">
+                  Mi perfil
                 </Link>
               </div>
-            </article>
-          ))}
-        </div>
-      </section>
+            </div>
+            <div className="hero-visual">
+              <img src={imagenHero} alt="Paisaje de Costa Rica" />
+            </div>
+          </section>
+
+          <section className="dashboard-section" aria-labelledby="summary-heading">
+            <div className="section-heading">
+              <h2 id="summary-heading">Resumen general</h2>
+            </div>
+            <div className="metrics-grid">
+              {resumen.map((item) => (
+                <article className={`metric-card ${item.clase}`} key={item.href}>
+                  <div className="metric-heading">
+                    <span className={`metric-tag theme-${item.tema}`}>
+                      {item.etiqueta}
+                    </span>
+                  </div>
+                  <p className="metric-value">
+                    {errores[item.claveError]
+                      ? "—"
+                      : datos[item.claveError] === null
+                        ? "…"
+                        : item.total}
+                  </p>
+                  <p className={`metric-description${item.alerta ? " is-warning" : ""}`}>
+                    {errores[item.claveError]
+                      ? "No se pudieron cargar los datos."
+                      : datos[item.claveError] === null
+                        ? "Cargando datos en tiempo real..."
+                        : item.descripcion}
+                  </p>
+                  <Link to={item.href} className="card-link">{item.accion}</Link>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section
+            className="dashboard-section modules-section"
+            id="modules"
+            aria-labelledby="modules-heading"
+          >
+            <div className="section-heading">
+              <h2 id="modules-heading">Nuestros servicios</h2>
+            </div>
+            <div className="modules-grid">
+              {modulos.map((modulo) => (
+                <article className="module-card" key={modulo.href}>
+                  <div
+                    className={`module-image ${modulo.clase}`}
+                    style={{ "--module-image": `url("${modulo.imagen}")` }}
+                    aria-hidden="true"
+                  />
+                  <div className="module-card-content">
+                    <span className={`module-category theme-${modulo.tema}`}>
+                      {modulo.categoria}
+                    </span>
+                    <h3>{modulo.titulo}</h3>
+                    <p>{modulo.descripcion}</p>
+                    <Link to={modulo.href} className="module-action">
+                      {modulo.accion}
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

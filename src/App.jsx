@@ -46,10 +46,23 @@ function GuestRoute({ children }) {
   }
 
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return children;
+}
+
+function NotFoundPage() {
+  return (
+    <div className="page-container not-found-page">
+      <section className="not-found-card">
+        <span className="not-found-code">404</span>
+        <h1>Esta página no existe</h1>
+        <p>La dirección solicitada no está disponible.</p>
+        <Link to="/" className="btn-primary">Volver a Inicio</Link>
+      </section>
+    </div>
+  );
 }
 
 export function App() {
@@ -91,13 +104,14 @@ function AppLayout() {
           />
 
           <Route
-            path="/dashboard"
+            path="/"
             element={
               <ProtectedRoute>
                 <DashboardPage />
               </ProtectedRoute>
             }
           />
+          <Route path="/dashboard" element={<Navigate to="/" replace />} />
           <Route
             path="/perfil"
             element={
@@ -115,18 +129,26 @@ function AppLayout() {
             }
           />
           <Route
-            path="/acerca-de"
+            path="/about"
             element={
               <ProtectedRoute>
                 <AboutPage />
               </ProtectedRoute>
             }
           />
-
           <Route
-            path="/infraestructura"
+            path="/acerca-de"
             element={
               <ProtectedRoute>
+                <Navigate to="/about" replace />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/infraestructura/*"
+            element={
+              <ProtectedRoute soloCiudadano={true}>
                 <ModuloEnDesarrollo
                   titulo="Módulo de Infraestructura Cantonal (TicoReporte)"
                   responsable="Asignado a Perfil 2"
@@ -136,9 +158,21 @@ function AppLayout() {
             }
           />
           <Route
-            path="/nutricion"
+            path="/reportes/*"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute soloCiudadano={true}>
+                <ModuloEnDesarrollo
+                  titulo="Módulo de Infraestructura Cantonal (TicoReporte)"
+                  responsable="Asignado a Perfil 2"
+                  descripcion="Reportes ciudadanos con evidencia fotográfica, mapa comunitario y catálogo de especialistas."
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/nutricion/*"
+            element={
+              <ProtectedRoute soloCiudadano={true}>
                 <ModuloEnDesarrollo
                   titulo="Módulo de Citas y Progreso Nutricional (NutriStatus)"
                   responsable="Asignado a Perfil 3"
@@ -148,9 +182,21 @@ function AppLayout() {
             }
           />
           <Route
-            path="/medicamentos"
+            path="/salud/*"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute soloCiudadano={true}>
+                <ModuloEnDesarrollo
+                  titulo="Módulo de Citas y Progreso Nutricional (NutriStatus)"
+                  responsable="Asignado a Perfil 3"
+                  descripcion="Gestión de citas nutricionales, cálculo automático de IMC, galería de progreso, metas de hidratación y notificaciones."
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/medicamentos/*"
+            element={
+              <ProtectedRoute soloCiudadano={true}>
                 <ModuloEnDesarrollo
                   titulo="Módulo de Inventario de Medicamentos y Farmacias (MedicApp)"
                   responsable="Asignado a Perfil 4"
@@ -162,18 +208,34 @@ function AppLayout() {
             }
           />
           <Route
+            path="/botiquin/*"
+            element={
+              <ProtectedRoute soloCiudadano={true}>
+                <ModuloEnDesarrollo
+                  titulo="Módulo de Inventario de Medicamentos y Farmacias (MedicApp)"
+                  responsable="Asignado a Perfil 4"
+                  descripcion="Botiquín personal con alertas de stock bajo, tarjeta digital de emergencia médica y mapa interactivo de farmacias."
+                >
+                  <Link to="/botiquin/historial">Historial de tomas</Link>
+                </ModuloEnDesarrollo>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/tramites"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute soloCiudadano={true}>
                 <TramitesListPage />
               </ProtectedRoute>
             }
           />
-          <Route path="/tramites/nuevo" element={<ProtectedRoute><TramiteFormPage /></ProtectedRoute>} />
-          <Route path="/tramites/:tramiteId" element={<ProtectedRoute><TramiteDetailPage /></ProtectedRoute>} />
-          <Route path="/medicamentos/historial" element={<ProtectedRoute><HistorialTomasPage /></ProtectedRoute>} />
+          <Route path="/tramites/nuevo" element={<ProtectedRoute soloCiudadano={true}><TramiteFormPage /></ProtectedRoute>} />
+          <Route path="/tramites/:tramiteId" element={<ProtectedRoute soloCiudadano={true}><TramiteDetailPage /></ProtectedRoute>} />
+          <Route path="/tramites/*" element={<ProtectedRoute soloCiudadano={true}><NotFoundPage /></ProtectedRoute>} />
+          <Route path="/medicamentos/historial" element={<ProtectedRoute soloCiudadano={true}><HistorialTomasPage /></ProtectedRoute>} />
+          <Route path="/botiquin/historial" element={<ProtectedRoute soloCiudadano={true}><HistorialTomasPage /></ProtectedRoute>} />
 
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
       {mostrarFooter && <Footer />}

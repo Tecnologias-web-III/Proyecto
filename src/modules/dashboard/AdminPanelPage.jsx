@@ -22,6 +22,7 @@ import { app, db } from "../../config/firebaseConfig";
 import { subirImagen } from "../../shared/utils/storageHelper";
 import { historialComoArray } from "../tramites/tramitesData";
 import { useAuth } from "../auth/AuthContext";
+import { Search } from "lucide-react";
 
 const CONFIGURACION_ENTES = {
   admin_municipal: {
@@ -110,10 +111,44 @@ function casoCerrado(estado) {
   return ["resuelta", "resuelto", "cerrada", "cerrado"].includes(normalizarTexto(estado));
 }
 
+function grupoEstado(estado) {
+  const normalizado = normalizarTexto(estado);
+  if (casoCerrado(estado)) return "resueltos";
+  if (["registrada", "pendiente", "nueva", "nuevo"].includes(normalizado)) return "pendientes";
+  return "proceso";
+}
+
+function prioridadDe(registro) {
+  const prioridad = normalizarTexto(registro.prioridad);
+  if (prioridad === "alta") return "Alta";
+  if (prioridad === "media") return "Media";
+  if (prioridad === "baja") return "Baja";
+  return "Sin prioridad";
+}
+
+function rangoPrioridad(registro) {
+  const prioridad = prioridadDe(registro);
+  return prioridad === "Alta" ? 0 : prioridad === "Media" ? 1 : prioridad === "Baja" ? 2 : 3;
+}
+
 function milisegundosDe(fecha) {
   if (fecha && typeof fecha.toDate === "function") return fecha.toDate().getTime();
+  if (fecha && typeof fecha.seconds === "number") {
+    return fecha.seconds * 1000 + Math.floor((fecha.nanoseconds || 0) / 1000000);
+  }
   const tiempo = fecha ? new Date(fecha).getTime() : 0;
   return Number.isFinite(tiempo) ? tiempo : 0;
+}
+
+function marcaTiempoDe(registro) {
+  if (!registro || typeof registro !== "object") return registro;
+  return registro.timestamp
+    ?? registro.fechaMs
+    ?? registro.fecha
+    ?? registro.fechaCierre
+    ?? registro.actualizadoEn
+    ?? registro.creadoEn
+    ?? registro.fechaCita;
 }
 
 function mostrarFecha(fecha) {
@@ -127,14 +162,52 @@ function mostrarFecha(fecha) {
     : "—";
 }
 
+function textoDeValor(valor) {
+  if (typeof valor === "string" || typeof valor === "number") return String(valor).trim();
+  if (valor && typeof valor === "object") {
+    return String(
+      valor.nombreCompleto
+      || valor.nombre
+      || valor.nombreMedicamento
+      || valor.nombrePaciente
+      || valor.label
+      || valor.descripcion
+      || valor.email
+      || valor.displayName
+      || "",
+    ).trim();
+  }
+  return "";
+}
+
+function primerTexto(registro, campos) {
+  for (const campo of campos) {
+    const texto = textoDeValor(registro[campo]);
+    if (texto) return texto;
+  }
+  return "";
+}
+
 function historialOrdenado(registro) {
   return historialComoArray(registro.historial)
     .slice()
-    .sort((a, b) => milisegundosDe(a.fecha) - milisegundosDe(b.fecha));
+    .sort((a, b) => milisegundosDe(marcaTiempoDe(a)) - milisegundosDe(marcaTiempoDe(b)));
 }
 
 function nombreDe(registro, config) {
   if (config.tipo === "tramite") return registro.codigo || registro.id;
+  if (config.tipo === "medicamento") {
+    return primerTexto(registro, ["nombreMedicamento", "medicamentoNombre", "medicamento", "nombre", "titulo"])
+      || registro.id;
+  }
+  if (config.tipo === "cita") {
+    return primerTexto(registro, ["nombrePaciente", "pacienteNombre", "paciente", "nombreCompleto", "solicitante", "titulo"])
+      || registro.id;
+  }
+  if (config.tipo === "reporte") {
+    return primerTexto(registro, ["titulo", "asunto", "nombre", "codigo", "descripcion"])
+      || registro.id;
+  }
   return registro.titulo
     || registro.nombre
     || registro.nombreCompleto
@@ -143,6 +216,85 @@ function nombreDe(registro, config) {
     || registro.especialista
     || registro.descripcion
     || registro.id;
+}
+
+function detallesDeRegistro(registro, config) {
+  if (config.tipo === "medicamento") {
+    const stock = registro.cantidadDisponible ?? registro.stockDisponible ?? registro.stock;
+    return [
+      {
+        etiqueta: "Dosis / detalle",
+        valor: primerTexto(registro, ["dosis", "detalleDosis", "indicaciones", "detalle", "descripcion"]),
+      },
+      { etiqueta: "Solicitante", valor: solicitanteDe(registro) },
+      stock !== undefined && stock !== null && String(stock).trim() !== ""
+        ? {
+          etiqueta: Number(stock) < 5 ? "Stock crítico" : "Cantidad disponible",
+          valor: String(stock),
+          critico: Number.isFinite(Number(stock)) && Number(stock) < 5,
+        }
+        : null,
+    ].filter((detalle) => detalle && detalle.valor);
+  }
+  if (config.tipo === "cita") {
+    return [
+      { etiqueta: "Paciente", valor: solicitanteDe(registro) },
+      {
+        etiqueta: "Motivo",
+        valor: primerTexto(registro, ["motivo", "motivoConsulta", "asunto", "descripcion"]),
+      },
+    ].filter((detalle) => detalle.valor);
+  }
+  if (config.tipo === "reporte") {
+    return [
+      { etiqueta: "Descripción", valor: primerTexto(registro, ["descripcion", "detalle", "titulo"]) },
+      { etiqueta: "Ubicación", valor: primerTexto(registro, ["ubicacion", "direccion", "lugar", "direccionReporte"]) },
+      { etiqueta: "Categoría", valor: primerTexto(registro, ["categoria", "categoriaReporte", "tipo"]) },
+    ].filter((detalle) => detalle.valor);
+  }
+  return [{
+    etiqueta: "",
+    valor: primerTexto(registro, ["descripcion", "titulo"]) || "Sin descripción",
+  }];
+}
+
+function descripcionBreve(registro, config) {
+  const descripcion = String(registro.descripcion || registro.titulo || nombreDe(registro, config));
+  return descripcion.length > 180 ? `${descripcion.slice(0, 177).trimEnd()}...` : descripcion;
+}
+
+function solicitanteDe(registro) {
+  return primerTexto(registro, [
+    "solicitante",
+    "nombreSolicitante",
+    "nombreUsuario",
+    "usuarioNombre",
+    "nombreCompleto",
+    "paciente",
+    "pacienteNombre",
+    "nombrePaciente",
+    "usuario",
+  ]) || "No especificado";
+}
+
+function fechaRegistroDe(registro, config, cerrados) {
+  if (cerrados) {
+    return registro.fechaCierre || registro.actualizadoEn || registro.fecha || registro.creadoEn || registro.fechaCita;
+  }
+  if (config.tipo === "cita") {
+    return registro.fechaCita || registro.fechaHora || registro.fecha || registro.creadoEn;
+  }
+  return registro.creadoEn || registro.fecha || registro.fechaCita || registro.fechaHora;
+}
+
+function fechaVisibleDe(registro, config, cerrados) {
+  const fecha = fechaRegistroDe(registro, config, cerrados);
+  const fechaTexto = mostrarFecha(fecha);
+  if (cerrados || config.tipo !== "cita") return fechaTexto;
+
+  const hora = primerTexto(registro, ["horaCita", "hora", "horaAtencion"]);
+  const horaIncluida = typeof fecha === "string" && /(?:T|\s)\d{1,2}:\d{2}/.test(fecha);
+  return hora && !horaIncluida ? `${fechaTexto} · ${hora}` : fechaTexto;
 }
 
 function evidenciaDe(registro) {
@@ -156,6 +308,20 @@ function evidenciaDe(registro) {
     || registro.imageUrl
     || registro.foto
     || registro.imagen
+    || "";
+}
+
+function evidenciaCiudadanaDe(registro) {
+  const historial = historialOrdenado(registro);
+  return historial.find((entrada) => entrada.evidenciaUrl)?.evidenciaUrl
+    || registro.fotoURL
+    || registro.fotoUrl
+    || registro.imagenURL
+    || registro.imagenUrl
+    || registro.imageUrl
+    || registro.foto
+    || registro.imagen
+    || registro.evidenciaUrl
     || "";
 }
 
@@ -194,18 +360,22 @@ function MensajeColeccion({ datos, vacio }) {
   return null;
 }
 
-function VentanaGestion({ titulo, cerrar, children }) {
+function VentanaGestion({ titulo, cerrar, children, className = "", estado }) {
+  const esGestionCaso = className === "admin-case-modal";
   return (
-    <div className="admin-modal-backdrop" onMouseDown={cerrar}>
+    <div className={`admin-modal-backdrop${esGestionCaso ? " admin-case-modal-backdrop" : ""}`} onMouseDown={cerrar}>
       <section
-        className="admin-modal"
+        className={`admin-modal${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="admin-modal-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="admin-modal-heading">
-          <h2 id="admin-modal-title">{titulo}</h2>
+          <div className="admin-modal-title">
+            <h2 id="admin-modal-title">{titulo}</h2>
+            {estado && <span className={`admin-state is-${grupoEstado(estado)}`}>{estado}</span>}
+          </div>
           <button type="button" className="admin-close" onClick={cerrar} aria-label="Cerrar">
             Cerrar
           </button>
@@ -216,11 +386,21 @@ function VentanaGestion({ titulo, cerrar, children }) {
   );
 }
 
-function crearEvento({ estado, observacion, uid, nombreEnte, rol, evidenciaUrl, tipoEvento = "gestion" }) {
+function crearEvento({
+  estado,
+  observacion,
+  uid,
+  nombreEnte,
+  rol,
+  evidenciaUrl,
+  enteResponsable = nombreEnte,
+  tipoEvento = "gestion",
+}) {
   return {
     estado,
     observacion,
     autor: nombreEnte,
+    enteResponsable,
     rolEnte: rol,
     userId: uid,
     fecha: Timestamp.now(),
@@ -254,14 +434,14 @@ async function guardarGestion({
       throw new Error("La transición seleccionada ya no está disponible.");
     }
 
-    const evidenciaFinal = evidenciaUrl || actual.evidenciaUrl || "";
     const entrada = crearEvento({
       estado,
       observacion,
       uid,
       nombreEnte,
       rol,
-      evidenciaUrl: evidenciaFinal,
+      evidenciaUrl,
+      enteResponsable,
     });
     const actualizacion = {
       estado,
@@ -301,6 +481,7 @@ async function reabrirCaso({ config, registro, uid, nombreEnte, rol }) {
       nombreEnte,
       rol,
       evidenciaUrl: actual.evidenciaUrl || "",
+      enteResponsable: nombreEnte,
       tipoEvento: "reapertura",
     });
     transaction.update(referencia, {
@@ -318,10 +499,17 @@ function GestionCaso({ gestion, uid, rol, nombreEnte, bucket, guardar, cerrar })
   const { config, registro } = gestion;
   const estadoActual = estadoDe(registro, config.tipo);
   const opciones = transicionesDisponibles(estadoActual);
-  const evidencia = evidenciaDe(registro);
+  const evidencia = evidenciaCiudadanaDe(registro);
+  const observacionesAnteriores = historialOrdenado(registro)
+    .slice()
+    .reverse()
+    .filter((entrada) => String(entrada.observacion || "").trim());
   const [archivo, setArchivo] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const cerrarModal = () => {
+    if (!guardando) cerrar();
+  };
 
   async function enviar(event) {
     event.preventDefault();
@@ -369,73 +557,118 @@ function GestionCaso({ gestion, uid, rol, nombreEnte, bucket, guardar, cerrar })
   return (
     <VentanaGestion
       titulo={`Gestionar ${nombreDe(registro, config)}`}
-      cerrar={() => {
-        if (!guardando) cerrar();
-      }}
+      cerrar={cerrarModal}
+      className="admin-case-modal"
+      estado={estadoActual}
     >
-      <dl className="admin-detail-grid">
-        <div><dt>Área</dt><dd>{registro.area || config.area}</dd></div>
-        <div><dt>Estado</dt><dd>{estadoActual}</dd></div>
-        <div><dt>Prioridad</dt><dd>{registro.prioridad || "—"}</dd></div>
-        <div><dt>Fecha de registro</dt><dd>{mostrarFecha(registro.creadoEn || registro.fecha)}</dd></div>
-      </dl>
-      <p className="admin-record-description">
-        {registro.descripcion || registro.titulo || nombreDe(registro, config)}
-      </p>
-      {evidencia && (
-        <a className="admin-image-link" href={evidencia} target="_blank" rel="noreferrer">
-          <img src={evidencia} alt="Evidencia fotográfica del caso" />
-          <span>Ver evidencia actual</span>
-        </a>
-      )}
-      <form className="admin-form" onSubmit={enviar}>
-        <label>
-          Estado del caso
-          <select name="estado" defaultValue={estadoActual} required>
-            <option value={estadoActual}>{estadoActual}</option>
-            {opciones.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
-          </select>
-        </label>
-        <label>
-          Ente responsable
-          <input name="enteResponsable" defaultValue={registro.enteResponsable || nombreEnte} maxLength={120} required />
-        </label>
-        <label>
-          Observación técnica
-          <textarea
-            name="observacion"
-            rows={4}
-            maxLength={1000}
-            defaultValue={ultimaObservacion(registro) === "—" ? "" : ultimaObservacion(registro)}
-            required
-          />
-        </label>
-        {config.tipo === "cita" && (
-          <label>
-            Indicaciones de seguimiento
-            <textarea name="indicaciones" rows={3} maxLength={1000} defaultValue={registro.indicacionesSeguimiento || ""} />
-          </label>
-        )}
-        <label>
-          Adjuntar evidencia fotográfica
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(event) => setArchivo(event.target.files?.[0] || null)}
-          />
-        </label>
-        {error && <p className="admin-error" role="alert">{error}</p>}
-        <button type="submit" className="btn-primary" disabled={guardando}>
+      <div className="admin-case-columns">
+        <section className="admin-case-expedient">
+          <h3>Expediente del ciudadano</h3>
+          <dl className="admin-detail-grid">
+            <div className="admin-detail-code"><dt>Código del caso</dt><dd>{nombreDe(registro, config)}</dd></div>
+            <div><dt>Área</dt><dd>{registro.area || config.area}</dd></div>
+            <div><dt>Prioridad</dt><dd><span className={`admin-priority is-${normalizarTexto(prioridadDe(registro)).replace(/\s/g, "-")}`}>{prioridadDe(registro)}</span></dd></div>
+            <div><dt>Estado actual</dt><dd>{estadoActual}</dd></div>
+            <div><dt>Fecha de registro</dt><dd>{mostrarFecha(registro.creadoEn || registro.fecha || registro.fechaCita)}</dd></div>
+          </dl>
+          <div className="admin-report-description">
+            <h4>Descripción del reporte</h4>
+            <p className="admin-record-description">
+              {registro.descripcion || registro.titulo || nombreDe(registro, config)}
+            </p>
+            {evidencia && (
+              <a className="admin-image-link" href={evidencia} target="_blank" rel="noreferrer">
+                <img src={evidencia} alt="Fotografía reportada por el ciudadano" />
+                <span>Fotografía del reporte</span>
+              </a>
+            )}
+          </div>
+          {observacionesAnteriores.length > 0 && (
+            <section className="admin-previous-observations" aria-label="Observaciones anteriores">
+              <h4>Observaciones anteriores</h4>
+              <ol>
+                {observacionesAnteriores.map((entrada, indice) => (
+                  <li key={`${milisegundosDe(marcaTiempoDe(entrada))}-${indice}`}>
+                    <strong>{entrada.estado || "Observación"}</strong>
+                    <span>{mostrarFecha(marcaTiempoDe(entrada))} · {entrada.autor || entrada.rolEnte || "Institución"}</span>
+                    <p>{entrada.observacion}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </section>
+
+        <section className="admin-case-resolution">
+          <h3>Resolución institucional</h3>
+          <form id="admin-case-resolution-form" className="admin-form" onSubmit={enviar}>
+            <label>
+              Siguiente estado permitido
+              <select name="estado" defaultValue={estadoActual} required>
+                <option value={estadoActual}>{estadoActual}</option>
+                {opciones.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
+              </select>
+            </label>
+            <label>
+              Ente responsable
+              <input name="enteResponsable" defaultValue={registro.enteResponsable || nombreEnte} maxLength={120} required />
+            </label>
+            <label>
+              Observación técnica
+              <textarea
+                name="observacion"
+                rows={4}
+                maxLength={1000}
+                defaultValue=""
+                required
+              />
+            </label>
+            {config.tipo === "cita" && (
+              <label>
+                Indicaciones de seguimiento
+                <textarea name="indicaciones" rows={3} maxLength={1000} defaultValue={registro.indicacionesSeguimiento || ""} />
+              </label>
+            )}
+            <label className="admin-evidence-upload" htmlFor="admin-case-evidence">
+              <span className="admin-evidence-upload-title">Adjuntar evidencia fotográfica institucional</span>
+              <span className="admin-evidence-upload-selection">
+                <span className="admin-evidence-upload-button">Seleccionar imagen</span>
+                <span className="admin-evidence-upload-name">
+                  {archivo ? archivo.name : "Ningún archivo seleccionado"}
+                </span>
+              </span>
+              <input
+                id="admin-case-evidence"
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={(event) => setArchivo(event.target.files?.[0] || null)}
+              />
+            </label>
+            {error && <p className="admin-error" role="alert">{error}</p>}
+          </form>
+        </section>
+      </div>
+      <div className="admin-modal-footer">
+        <button type="button" className="admin-cancel-button" onClick={cerrarModal} disabled={guardando}>
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          form="admin-case-resolution-form"
+          className="btn-primary admin-save-button"
+          disabled={guardando}
+        >
           {guardando ? "Guardando…" : "Guardar cambios"}
         </button>
-      </form>
+      </div>
     </VentanaGestion>
   );
 }
 
 function Evidencia({ registro }) {
   const url = evidenciaDe(registro);
-  if (!url) return <span>Sin evidencia</span>;
+  if (!url) return <span className="admin-evidence-empty">Sin evidencia</span>;
   return (
     <a className="admin-evidence-link" href={url} target="_blank" rel="noreferrer">
       Ver fotografía
@@ -443,57 +676,180 @@ function Evidencia({ registro }) {
   );
 }
 
-function BandejaCasos({ config, datos, abrir, onReabrir, mensajeError }) {
-  const [vista, setVista] = useState("activos");
-  const cerrados = vista === "cerrados";
-  const registros = datos.registros.filter((registro) =>
-    casoCerrado(estadoDe(registro, config.tipo)) === cerrados,
+function DetalleCaso({ config, registro, cerrar, imprimir }) {
+  const historial = historialOrdenado(registro);
+  return (
+    <VentanaGestion titulo={`Comprobante · ${nombreDe(registro, config)}`} cerrar={cerrar}>
+      <div className="admin-receipt-detail">
+        <dl className="admin-detail-grid">
+          <div><dt>Código</dt><dd>{nombreDe(registro, config)}</dd></div>
+          <div><dt>Módulo / Área</dt><dd>{registro.area || config.area}</dd></div>
+          <div><dt>Estado</dt><dd>{estadoDe(registro, config.tipo)}</dd></div>
+          <div><dt>Prioridad</dt><dd>{prioridadDe(registro)}</dd></div>
+          <div><dt>Ente responsable</dt><dd>{registro.enteResponsable || "—"}</dd></div>
+          <div><dt>Fecha de registro</dt><dd>{mostrarFecha(registro.creadoEn || registro.fecha || registro.fechaCita)}</dd></div>
+        </dl>
+        <h3>Descripción del reporte</h3>
+        <p className="admin-record-description">{registro.descripcion || registro.titulo || nombreDe(registro, config)}</p>
+        <h3>Historial de cambios y observaciones</h3>
+        {historial.length ? (
+          <ol className="admin-case-history">
+            {historial.map((entrada, indice) => (
+              <li key={`${milisegundosDe(entrada.fecha)}-${indice}`}>
+                <strong>{entrada.estado || "Movimiento"}</strong>
+                <span>{mostrarFecha(entrada.fecha)} · {entrada.autor || entrada.rolEnte || "Institución"}</span>
+                <p>{entrada.observacion || "Sin observación técnica."}</p>
+                {entrada.evidenciaUrl && (
+                  <a href={entrada.evidenciaUrl} target="_blank" rel="noreferrer">Ver evidencia</a>
+                )}
+              </li>
+            ))}
+          </ol>
+        ) : <p className="admin-status">No hay movimientos registrados.</p>}
+        <div className="admin-modal-actions">
+          <button type="button" className="admin-action-button" onClick={() => imprimir(config, registro)}>
+            Imprimir Comprobante
+          </button>
+        </div>
+      </div>
+    </VentanaGestion>
   );
+}
+
+function BandejaCasos({ config, areaEnte, datos, abrir, onReabrir, mensajeError, imprimirTodos, imprimirCaso, totalCerrados, impresionDisponible }) {
+  const [vista, setVista] = useState("pendientes");
+  const [busqueda, setBusqueda] = useState("");
+  const [prioridadFiltro, setPrioridadFiltro] = useState("todas");
+  const [detalle, setDetalle] = useState(null);
+  const conteos = datos.registros.reduce((conteo, registro) => {
+    conteo[grupoEstado(estadoDe(registro, config.tipo))] += 1;
+    return conteo;
+  }, { pendientes: 0, proceso: 0, resueltos: 0 });
+  const cerrados = vista === "resueltos";
+  const term = normalizarTexto(busqueda);
+  const registros = datos.registros
+    .filter((registro) => grupoEstado(estadoDe(registro, config.tipo)) === vista)
+    .filter((registro) => prioridadFiltro === "todas" || prioridadDe(registro) === prioridadFiltro)
+    .filter((registro) => {
+      if (!term) return true;
+      return normalizarTexto([
+        nombreDe(registro, config),
+        ...detallesDeRegistro(registro, config).map((detalle) => detalle.valor),
+        registro.codigo,
+        registro.titulo,
+        registro.nombreCompleto,
+        registro.nombreMedicamento,
+        registro.descripcion,
+        registro.area,
+        registro.id,
+      ].join(" ")).includes(term);
+    })
+    .sort((a, b) => {
+      if (!cerrados) {
+        const diferenciaPrioridad = rangoPrioridad(a) - rangoPrioridad(b);
+        if (diferenciaPrioridad) return diferenciaPrioridad;
+      }
+      const fechaA = milisegundosDe(fechaRegistroDe(a, config, cerrados));
+      const fechaB = milisegundosDe(fechaRegistroDe(b, config, cerrados));
+      return fechaB - fechaA;
+    });
+
+  const encabezadoSolicitud = config.tipo === "medicamento"
+    ? "Medicamento"
+    : config.tipo === "cita"
+      ? "Paciente"
+      : config.tipo === "reporte"
+        ? "Reporte"
+        : "Código / Solicitud";
+  const vistas = [
+    { id: "pendientes", label: "Pendientes" },
+    { id: "proceso", label: "En Proceso" },
+    { id: "resueltos", label: "Resueltas" },
+  ];
 
   return (
     <section className="admin-card">
       <div className="admin-section-heading">
         <div>
           <h2>{config.label}</h2>
-          <p>{config.tipo === "tramite" ? `Área a cargo: ${config.area}` : `Gestión de ${config.label.toLowerCase()}.`}</p>
+          <p>{config.tipo === "tramite" ? `Área a cargo: ${config.area || areaEnte}` : `Gestión de ${config.label.toLowerCase()}.`}</p>
         </div>
+        {cerrados && (
+          <button
+            type="button"
+            className="admin-action-button"
+            onClick={() => imprimirTodos(config)}
+            disabled={!totalCerrados || !impresionDisponible}
+          >
+            Imprimir Reportes Realizados
+          </button>
+        )}
       </div>
-      <div className="admin-queue-tabs" role="tablist" aria-label={`Cola de ${config.label}`}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!cerrados}
-          className={!cerrados ? "admin-queue-tab is-active" : "admin-queue-tab"}
-          onClick={() => setVista("activos")}
-        >
-          Cola activa
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={cerrados}
-          className={cerrados ? "admin-queue-tab is-active" : "admin-queue-tab"}
-          onClick={() => setVista("cerrados")}
-        >
-          Historial / Cerrados (Auditoría)
-        </button>
+      <div className="admin-queue-tabs" role="tablist" aria-label={`Etapas de ${config.label}`}>
+        {vistas.map(({ id, label }) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={vista === id}
+            className={`admin-queue-tab is-${id}${vista === id ? " is-active" : ""}`}
+            key={id}
+            onClick={() => setVista(id)}
+          >
+            <span>{label}</span>
+            <b>{conteos[id]}</b>
+          </button>
+        ))}
       </div>
       {mensajeError && <p className="admin-error" role="alert">{mensajeError}</p>}
+      <div className="admin-control-row">
+        <label className="admin-search-field">
+          <span>Buscar por código o palabra clave</span>
+          <span className="admin-search-input">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(event) => setBusqueda(event.target.value)}
+              placeholder="Código, asunto o descripción"
+            />
+          </span>
+        </label>
+        <label className="admin-priority-filter">
+          <span>Prioridad</span>
+          <select value={prioridadFiltro} onChange={(event) => setPrioridadFiltro(event.target.value)}>
+            <option value="todas">Todas</option>
+            <option value="Alta">Alta</option>
+            <option value="Media">Media</option>
+            <option value="Baja">Baja</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="admin-clear-button"
+          onClick={() => {
+            setBusqueda("");
+            setPrioridadFiltro("todas");
+          }}
+          disabled={!busqueda && prioridadFiltro === "todas"}
+        >
+          Limpiar filtros
+        </button>
+      </div>
       {datos.cargando && <MensajeColeccion datos={datos} vacio="" />}
       {datos.error && <MensajeColeccion datos={datos} vacio="" />}
       {!datos.cargando && !datos.error && !registros.length && (
         <p className="admin-status">
-          {cerrados ? "No hay casos cerrados en la auditoría." : "No hay solicitudes en la cola activa."}
+          {conteos[vista] ? "No hay solicitudes que coincidan con los filtros." : "No hay solicitudes en esta etapa."}
         </p>
       )}
       {!datos.cargando && !datos.error && registros.length > 0 && (
-        <div className="admin-table-wrap">
-          <table className="data-table admin-table admin-case-table">
+        <div className="admin-table-wrap admin-case-table-wrap">
+          <table className={`data-table admin-table admin-case-table${cerrados ? " is-closed" : ""}`}>
             <thead>
               {cerrados ? (
-                <tr><th>Solicitud</th><th>Fecha de cierre</th><th>Ente responsable</th><th>Observación</th><th>Evidencia</th><th>Acción</th></tr>
+                  <tr><th>{encabezadoSolicitud}</th><th>Fecha de cierre</th><th>Estado / Prioridad</th><th>Ente responsable</th><th>Observación técnica</th><th>Evidencia</th><th>Acciones</th></tr>
               ) : (
-                <tr><th>Solicitud</th><th>Fecha</th><th>Estado</th><th>Observación reciente</th><th>Evidencia</th><th>Acción</th></tr>
+                  <tr><th>{encabezadoSolicitud}</th><th>Fecha</th><th>Estado / Prioridad</th><th>Observación reciente</th><th>Evidencia</th><th>Acciones</th></tr>
               )}
             </thead>
             <tbody>
@@ -501,48 +857,71 @@ function BandejaCasos({ config, datos, abrir, onReabrir, mensajeError }) {
                 const historial = historialOrdenado(registro);
                 const cierre = historial.slice().reverse().find((entrada) => casoCerrado(entrada.estado));
                 const observacion = cierre?.observacion || ultimaObservacion(registro);
+                const detalles = detallesDeRegistro(registro, config);
                 return (
                   <tr key={registro.id}>
-                    <td>
+                    <td data-label={encabezadoSolicitud}>
                       <strong>{nombreDe(registro, config)}</strong>
-                      {config.tipo === "tramite" && (
-                        <span className="admin-record-subtitle">{registro.descripcion || "Sin descripción"}</span>
-                      )}
+                      {detalles.map((detalle, indice) => (
+                        <span
+                          className={`admin-record-subtitle${detalle.critico ? " admin-stock-critical" : ""}`}
+                          key={`${detalle.etiqueta}-${indice}`}
+                        >
+                          {detalle.etiqueta ? `${detalle.etiqueta}: ` : ""}
+                          {detalle.valor}
+                        </span>
+                      ))}
                     </td>
-                    <td>{cerrados
+                    <td data-label={cerrados ? "Fecha de cierre" : "Fecha"}>{cerrados
                       ? mostrarFecha(registro.fechaCierre || cierre?.fecha || registro.actualizadoEn)
-                      : mostrarFecha(registro.creadoEn || registro.fecha || registro.fechaCita)}
+                      : fechaVisibleDe(registro, config, false)}
+                    </td>
+                    <td data-label="Estado / Prioridad">
+                      <div className="admin-case-state-stack">
+                        <span className={`admin-state is-${grupoEstado(estadoDe(registro, config.tipo))}`}>{estadoDe(registro, config.tipo)}</span>
+                        <span className={`admin-priority is-${normalizarTexto(prioridadDe(registro)).replace(/\s/g, "-")}`}>{prioridadDe(registro)}</span>
+                      </div>
                     </td>
                     {cerrados ? (
                       <>
-                        <td>{registro.enteResponsable || cierre?.rolEnte || "—"}</td>
-                        <td>{observacion}</td>
+                        <td data-label="Ente responsable">{registro.enteResponsable || cierre?.autor || cierre?.rolEnte || "—"}</td>
+                        <td data-label="Observación técnica">{observacion}</td>
                       </>
-                    ) : (
-                      <>
-                        <td><span className="admin-state">{estadoDe(registro, config.tipo)}</span></td>
-                        <td>{ultimaObservacion(registro)}</td>
-                      </>
-                    )}
-                    <td><Evidencia registro={registro} /></td>
-                    <td>
-                      {cerrados ? (
-                        <button
-                          type="button"
-                          className="admin-text-button"
-                          onClick={() => onReabrir(config, registro)}
-                        >
-                          Reabrir caso
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="admin-text-button"
-                          onClick={() => abrir(config, registro)}
-                        >
-                          Gestionar
-                        </button>
-                      )}
+                    ) : <td data-label="Observación reciente">{ultimaObservacion(registro)}</td>}
+                    <td data-label="Evidencia"><Evidencia registro={registro} /></td>
+                    <td data-label="Acciones">
+                      <div className="admin-row-actions">
+                        {cerrados ? (
+                          <>
+                            <button
+                              type="button"
+                              className="admin-action-button admin-action-detail"
+                              onClick={() => setDetalle({ config, registro })}
+                            >
+                              Detalle
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-action-button admin-action-print"
+                              aria-label={`Imprimir comprobante de ${nombreDe(registro, config)}`}
+                              onClick={() => imprimirCaso(config, registro)}
+                            >
+                              Imprimir
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-action-button admin-action-reopen"
+                              onClick={() => onReabrir(config, registro)}
+                            >
+                              Reabrir
+                            </button>
+                          </>
+                        ) : (
+                          <button type="button" className="admin-action-button admin-action-detail" onClick={() => abrir(config, registro)}>
+                            Gestionar
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -551,7 +930,246 @@ function BandejaCasos({ config, datos, abrir, onReabrir, mensajeError }) {
           </table>
         </div>
       )}
+      {detalle && (
+        <DetalleCaso
+          config={detalle.config}
+          registro={detalle.registro}
+          cerrar={() => setDetalle(null)}
+          imprimir={imprimirCaso}
+        />
+      )}
     </section>
+  );
+}
+
+function filasDeAuditoria(configuraciones, fuentes, nombreEnte) {
+  return configuraciones.flatMap((config) => {
+    const registros = fuentes[config.nombre]?.registros || [];
+    return registros.flatMap((registro) => {
+      const historial = historialOrdenado(registro);
+      const movimientos = historial.length
+        ? historial
+        : [{
+          estado: estadoDe(registro, config.tipo),
+          observacion: ultimaObservacion(registro),
+          autor: registro.enteResponsable || nombreEnte,
+          fecha: marcaTiempoDe(registro),
+          tipoEvento: "registro",
+        }];
+      return movimientos.map((movimiento) => ({
+        config,
+        registro,
+        codigo: nombreDe(registro, config),
+        asunto: descripcionBreve(registro, config),
+        area: registro.area || config.area,
+        estado: estadoDe(registro, config.tipo),
+        accion: movimiento.tipoEvento === "reapertura"
+          ? "Caso reabierto"
+          : movimiento.tipoEvento === "registro"
+            ? "Registro inicial"
+            : `Estado actualizado a ${movimiento.estado || estadoDe(registro, config.tipo)}`,
+        responsable: movimiento.autor || movimiento.rolEnte || registro.enteResponsable || nombreEnte,
+        fecha: marcaTiempoDe(movimiento) || marcaTiempoDe(registro),
+        observacion: movimiento.observacion || "—",
+      }));
+    });
+  }).sort((a, b) => milisegundosDe(b.fecha) - milisegundosDe(a.fecha));
+}
+
+function valorFechaLocal(fecha) {
+  const tiempo = milisegundosDe(fecha);
+  if (!tiempo) return "";
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Costa_Rica",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(tiempo));
+  const valores = Object.fromEntries(partes.map(({ type, value }) => [type, value]));
+  return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
+function AuditoriaInstitucional({ filas, cargando, error, imprimir }) {
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [estadoFiltro, setEstadoFiltro] = useState("todos");
+  const [buscarCodigo, setBuscarCodigo] = useState("");
+  const filtradas = filas.filter((fila) => {
+    const fecha = valorFechaLocal(fila.fecha);
+    const coincideDesde = !desde || fecha >= desde;
+    const coincideHasta = !hasta || fecha <= hasta;
+    const coincideEstado = estadoFiltro === "todos"
+      || (estadoFiltro === "cerrados" && grupoEstado(fila.estado) === "resueltos")
+      || (estadoFiltro === "pendientes" && grupoEstado(fila.estado) === "pendientes")
+      || (estadoFiltro === "proceso" && grupoEstado(fila.estado) === "proceso");
+    const coincideCodigo = !buscarCodigo.trim()
+      || String(fila.codigo || "").toLocaleLowerCase().includes(buscarCodigo.trim().toLocaleLowerCase());
+    return coincideDesde && coincideHasta && coincideEstado && coincideCodigo;
+  });
+
+  return (
+    <div className="admin-audit-layout">
+      <section className="admin-card admin-audit-controls">
+        <div className="admin-audit-heading">
+          <div>
+            <span className="admin-eyebrow">Control y trazabilidad</span>
+            <h2>Auditoría Institucional</h2>
+            <p>Movimientos registrados para este ente, ordenados por fecha y hora.</p>
+          </div>
+        </div>
+        <div className="admin-audit-filters">
+          <label>
+            Desde
+            <input type="date" value={desde} onChange={(event) => setDesde(event.target.value)} />
+          </label>
+          <label>
+            Hasta
+            <input type="date" value={hasta} onChange={(event) => setHasta(event.target.value)} />
+          </label>
+          <label>
+            Estado
+            <select value={estadoFiltro} onChange={(event) => setEstadoFiltro(event.target.value)}>
+              <option value="todos">Todos los estados</option>
+              <option value="pendientes">Pendientes</option>
+              <option value="proceso">En proceso</option>
+              <option value="cerrados">Resueltos / Cerrados</option>
+            </select>
+          </label>
+          <label>
+            Buscar código
+            <input
+              type="search"
+              value={buscarCodigo}
+              onChange={(event) => setBuscarCodigo(event.target.value)}
+              placeholder="Código del caso"
+            />
+          </label>
+          <button
+            type="button"
+            className="admin-action-button admin-primary-action"
+            onClick={() => imprimir(filtradas)}
+            disabled={cargando || error}
+          >
+            Imprimir Auditoría
+          </button>
+        </div>
+      </section>
+
+      <section className="admin-card admin-audit-history">
+        <div className="admin-audit-history-heading">
+          <h3>Historial de movimientos</h3>
+          <span>{filtradas.length} {filtradas.length === 1 ? "movimiento" : "movimientos"}</span>
+        </div>
+        {cargando && <p className="admin-status" role="status">Cargando movimientos institucionales…</p>}
+        {error && <p className="admin-status admin-error" role="alert">No se pudieron cargar todos los movimientos del ente.</p>}
+        {!cargando && !error && !filtradas.length && <p className="admin-status">No hay movimientos que coincidan con los filtros.</p>}
+        {!cargando && !error && Boolean(filtradas.length) && (
+          <div className="admin-table-wrap admin-audit-table-wrap">
+            <table className="data-table admin-table admin-audit-table">
+              <thead>
+                <tr>
+                  <th>Código del caso</th>
+                  <th>Módulo / Área</th>
+                  <th>Estado actual</th>
+                  <th>Última acción registrada</th>
+                  <th>Ente / Funcionario responsable</th>
+                  <th>Fecha y hora</th>
+                  <th>Observación técnica</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtradas.map((fila, indice) => (
+                  <tr key={`${fila.registro.id}-${milisegundosDe(fila.fecha)}-${indice}`}>
+                    <td data-label="Código del caso">{fila.codigo}</td>
+                    <td data-label="Módulo / Área">{fila.area}</td>
+                    <td data-label="Estado actual"><span className={`admin-state is-${grupoEstado(fila.estado)}`}>{fila.estado}</span></td>
+                    <td data-label="Última acción registrada">{fila.accion}</td>
+                    <td data-label="Ente / Funcionario responsable">{fila.responsable}</td>
+                    <td data-label="Fecha y hora">{mostrarFecha(fila.fecha)}</td>
+                    <td data-label="Observación técnica">{fila.observacion}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function AdminPrintDocument({ payload, nombreEnte }) {
+  if (!payload) return null;
+  const emision = mostrarFecha(payload.emitidoEn);
+  const historial = payload.registro ? historialOrdenado(payload.registro) : [];
+  const fotos = payload.registro
+    ? [...new Set([evidenciaCiudadanaDe(payload.registro), ...historial.map((entrada) => entrada.evidenciaUrl)].filter(Boolean))]
+    : [];
+  return (
+    <article className={`admin-print-document print-${payload.tipo}`}>
+      <header className="admin-print-header">
+        <div className="admin-print-brand">
+          <img src="/img/Favicon.png" alt="" />
+          <div>
+            <strong>Costa Rica Conecta</strong>
+            <span>{nombreEnte}</span>
+          </div>
+        </div>
+        <div className="admin-print-meta">
+          <strong>{payload.titulo}</strong>
+          <span>Emitido: {emision}</span>
+        </div>
+      </header>
+      {payload.tipo === "auditoria" && (
+        <table className="admin-print-table">
+          <thead><tr><th>Código</th><th>Asunto / Descripción breve</th><th>Estado</th><th>Responsable</th><th>Fecha</th><th>Observación técnica</th></tr></thead>
+          <tbody>{payload.filas.map((fila, indice) => (
+            <tr key={`${fila.registro.id}-${milisegundosDe(fila.fecha)}-${indice}`}>
+              <td>{fila.codigo}</td><td>{fila.asunto}</td><td>{fila.estado}</td>
+              <td>{fila.responsable}</td><td>{mostrarFecha(fila.fecha)}</td><td>{fila.observacion}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+      {payload.tipo === "reportes" && (
+        <table className="admin-print-table">
+          <thead><tr><th>Código</th><th>Asunto / Descripción breve</th><th>Estado</th><th>Responsable</th><th>Fecha</th><th>Observación técnica</th></tr></thead>
+          <tbody>{payload.casos.map(({ config, registro }) => (
+            <tr key={`${config.nombre}-${registro.id}`}>
+              <td>{nombreDe(registro, config)}</td><td>{descripcionBreve(registro, config)}</td>
+              <td>{estadoDe(registro, config.tipo)}</td>
+              <td>{registro.enteResponsable || nombreEnte}</td>
+              <td>{mostrarFecha(registro.fechaCierre || registro.actualizadoEn)}</td><td>{ultimaObservacion(registro)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+      {payload.tipo === "comprobante" && (
+        <section className="admin-print-receipt">
+          <dl>
+            <div><dt>Código del caso</dt><dd>{nombreDe(payload.registro, payload.config)}</dd></div>
+            <div><dt>Solicitante</dt><dd>{solicitanteDe(payload.registro)}</dd></div>
+            <div><dt>Estado</dt><dd>{estadoDe(payload.registro, payload.config.tipo)}</dd></div>
+            <div><dt>Ente / Funcionario responsable</dt><dd>{payload.registro.enteResponsable || nombreEnte}</dd></div>
+            <div><dt>Fecha</dt><dd>{mostrarFecha(payload.registro.fechaCierre || payload.registro.actualizadoEn || payload.registro.creadoEn || payload.registro.fecha)}</dd></div>
+            <div><dt>Asunto / Descripción breve</dt><dd>{descripcionBreve(payload.registro, payload.config)}</dd></div>
+          </dl>
+          <h2>Historial de cambios y observaciones técnicas</h2>
+          {historial.length ? <ol>{historial.map((entrada, indice) => (
+            <li key={`${milisegundosDe(entrada.fecha)}-${indice}`}>
+              <strong>{entrada.estado || "Movimiento"}</strong>
+              <span>{mostrarFecha(entrada.fecha)} · {entrada.autor || entrada.rolEnte || nombreEnte}</span>
+              <p>{entrada.observacion || "Sin observación técnica."}</p>
+            </li>
+          ))}</ol> : <p>{ultimaObservacion(payload.registro)}</p>}
+          {fotos.length > 0 && <div className="admin-print-photos">
+            <h2>Evidencia fotográfica</h2>
+            {fotos.map((url) => <img src={url} alt="Evidencia fotográfica del caso" key={url} />)}
+          </div>}
+          {!fotos.length && <p className="admin-print-no-evidence">Sin evidencia fotográfica adjunta.</p>}
+        </section>
+      )}
+    </article>
   );
 }
 
@@ -723,9 +1341,11 @@ export function AdminPanelPage() {
   const [pestana, setPestana] = useState("tramites");
   const [gestion, setGestion] = useState(null);
   const [aviso, setAviso] = useState(null);
+  const [printPayload, setPrintPayload] = useState(null);
 
   const pestanas = useMemo(() => [
     ...(config?.bandejas || []),
+    { id: "auditoria", label: "Auditoría" },
     { id: "cuentas", label: "Cuentas del Ente" },
   ], [config]);
 
@@ -742,6 +1362,25 @@ export function AdminPanelPage() {
     return () => window.clearTimeout(timer);
   }, [aviso]);
 
+  useEffect(() => {
+    if (!printPayload) return undefined;
+    const scrollActual = window.scrollY;
+    const restaurarScroll = () => window.scrollTo({ top: scrollActual, behavior: "instant" });
+    const timer = window.setTimeout(() => {
+      window.print();
+      restaurarScroll();
+    }, 100);
+    const limpiar = () => {
+      restaurarScroll();
+      setPrintPayload(null);
+    };
+    window.addEventListener("afterprint", limpiar);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", limpiar);
+    };
+  }, [printPayload]);
+
   const datosPorNombre = {
     tramites_comunidad: tramites,
     reportes_infraestructura: reportes,
@@ -751,12 +1390,51 @@ export function AdminPanelPage() {
   const bandejaActiva = config?.bandejas.find((bandeja) => bandeja.id === pestana);
   const datosIndicadores = (config?.bandejas || []).map((bandeja) => datosPorNombre[bandeja.nombre]);
   const indicadoresCargando = datosIndicadores.some((datos) => datos?.cargando);
-  const pendientes = datosIndicadores.reduce((total, datos) => total + (datos?.registros || []).filter((registro) =>
-    ["registrada", "pendiente"].includes(normalizarTexto(estadoDe(registro, bandejaActiva?.tipo || "tramite"))),
-  ).length, 0);
-  const enProceso = datosIndicadores.reduce((total, datos) => total + (datos?.registros || []).filter((registro) =>
-    ["en revision", "en atencion", "confirmada"].includes(normalizarTexto(registro.estado || "")),
-  ).length, 0);
+  const indicadoresError = datosIndicadores.some((datos) => datos?.error);
+  const resumenCasos = datosIndicadores.reduce((resumen, datos) => {
+    (datos?.registros || []).forEach((registro) => {
+      resumen[grupoEstado(estadoDe(registro, "tramite"))] += 1;
+    });
+    return resumen;
+  }, { pendientes: 0, proceso: 0, resueltos: 0 });
+  const filasAuditoria = useMemo(
+    () => filasDeAuditoria(config?.bandejas || [], datosPorNombre, nombreEnte),
+    [config, tramites, reportes, citas, medicamentos, nombreEnte],
+  );
+  const auditoriaCargando = datosIndicadores.some((datos) => datos?.cargando);
+  const auditoriaError = datosIndicadores.some((datos) => datos?.error);
+  const totalCerrados = datosIndicadores.reduce((total, datos, indice) => {
+    const configBandeja = config?.bandejas[indice];
+    return total + (datos?.registros || []).filter((registro) =>
+      casoCerrado(estadoDe(registro, configBandeja?.tipo || "tramite")),
+    ).length;
+  }, 0);
+  const impresionDisponible = !indicadoresCargando && !indicadoresError;
+  const nombreEnteImpresion = {
+    admin_municipal: "Municipalidad Cantonal",
+    admin_salud: "Centro de Salud",
+    admin_farmacia: "Farmacia Comunitaria",
+  }[rol] || nombreEnte;
+
+  function imprimir(tipo, titulo, extras = {}) {
+    setPrintPayload({ tipo, titulo, emitidoEn: new Date(), ...extras });
+  }
+
+  function imprimirCierres(configBase) {
+    const casos = (config?.bandejas || []).flatMap((bandeja) =>
+      (datosPorNombre[bandeja.nombre]?.registros || [])
+        .filter((registro) => casoCerrado(estadoDe(registro, bandeja.tipo)))
+        .map((registro) => ({ config: bandeja, registro })),
+    );
+    imprimir("reportes", `Reportes realizados · ${configBase.label}`, { casos });
+  }
+
+  function imprimirComprobante(configCaso, registro) {
+    imprimir("comprobante", `Comprobante de caso · ${nombreDe(registro, configCaso)}`, {
+      config: configCaso,
+      registro,
+    });
+  }
 
   async function manejarReapertura(configCaso, registro) {
     setAviso(null);
@@ -801,11 +1479,15 @@ export function AdminPanelPage() {
       <section className="admin-metrics" aria-label="Resumen de solicitudes">
         <article className="admin-metric">
           <span>Solicitudes pendientes</span>
-          <strong>{indicadoresCargando ? "…" : pendientes}</strong>
+          <strong>{indicadoresCargando ? "…" : indicadoresError ? "—" : resumenCasos.pendientes}</strong>
         </article>
         <article className="admin-metric admin-metric-process">
           <span>Solicitudes en proceso</span>
-          <strong>{indicadoresCargando ? "…" : enProceso}</strong>
+          <strong>{indicadoresCargando ? "…" : indicadoresError ? "—" : resumenCasos.proceso}</strong>
+        </article>
+        <article className="admin-metric admin-metric-resolved">
+          <span>Solicitudes resueltas</span>
+          <strong>{indicadoresCargando ? "…" : indicadoresError ? "—" : resumenCasos.resueltos}</strong>
         </article>
       </section>
 
@@ -838,10 +1520,23 @@ export function AdminPanelPage() {
           <BandejaCasos
             key={bandejaActiva.nombre}
             config={bandejaActiva}
+            areaEnte={area}
             datos={datosPorNombre[bandejaActiva.nombre]}
             abrir={(configCaso, registro) => setGestion({ config: configCaso, registro })}
             onReabrir={manejarReapertura}
             mensajeError={aviso?.error ? aviso.texto : ""}
+            imprimirTodos={imprimirCierres}
+            imprimirCaso={imprimirComprobante}
+            totalCerrados={totalCerrados}
+            impresionDisponible={impresionDisponible}
+          />
+        )}
+        {pestana === "auditoria" && (
+          <AuditoriaInstitucional
+            filas={filasAuditoria}
+            cargando={auditoriaCargando}
+            error={auditoriaError}
+            imprimir={(filas) => imprimir("auditoria", "Auditoría institucional", { filas })}
           />
         )}
         {pestana === "cuentas" && (
@@ -864,6 +1559,7 @@ export function AdminPanelPage() {
           }}
         />
       )}
+      <AdminPrintDocument payload={printPayload} nombreEnte={nombreEnteImpresion} />
     </section>
   );
 }

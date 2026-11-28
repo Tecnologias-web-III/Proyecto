@@ -126,7 +126,7 @@
   padding: 1.75rem;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 8px;
   background: #ffffff;
   box-shadow: var(--shadow-card);
 }
@@ -137,12 +137,7 @@
   right: 0;
   left: 0;
   height: 4px;
-  background: linear-gradient(
-    90deg,
-    var(--primary) 0%,
-    var(--primary-accent) 48%,
-    var(--secondary) 100%
-  );
+  background: var(--primary);
   content: "";
 }
 
@@ -187,7 +182,7 @@
   margin: 0 auto 0.55rem;
   padding: 0.3rem;
   border-radius: 14px;
-  background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+  background: #f3f7fa;
 }
 
 .login-page .auth-form-box .auth-card-brand {
