@@ -41,8 +41,7 @@ Costa Rica Conecta soluciona este problema centralizando en un mismo portal web 
 
 3.1 Mantenimiento de Usuarios y Perfiles - Persona 1
 
-<img width="7805" height="3745" alt="diagrama-persona 1" src="https://github.com/user-attachments/assets/d291ba35-b742-4a40-8f99-e3cd8ede6a7d" />
-
+<img width="8192" height="7162" alt="Firebase Profile Management Flow-2026-11-28-214839" src="https://github.com/user-attachments/assets/666d964d-553b-4753-a52c-f8a119bf1429" />
 
 
 3.2 Mantenimiento de Infraestructura Cantonal - Persona 2
