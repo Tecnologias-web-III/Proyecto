@@ -27,7 +27,7 @@
   --danger: #0b3552;
   --success: #137a6b;
   --accent: var(--secondary);
-  --shadow-card: 0 6px 20px rgba(17, 75, 114, 0.06);
+  --shadow-card: 0 4px 14px rgba(17, 75, 114, 0.05);
   --bg: var(--bg-page);
   --surface: var(--bg-surface);
   --text: var(--text-main);
@@ -40,7 +40,7 @@
 }
 
 body {
-  min-width: 320px;
+  min-width: 0;
   font-family: "Inter", sans-serif;
   background-color: var(--bg);
   color: var(--text);

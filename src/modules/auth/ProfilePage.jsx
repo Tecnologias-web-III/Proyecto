@@ -7,8 +7,14 @@ import { subirImagen } from "../../shared/utils/storageHelper";
 import { useAuth, verificarUltimaCuentaInstitucional } from "./AuthContext";
 import ConfirmDialog from "../../shared/components/ConfirmDialog";
 
+const AREAS_POR_ROL = {
+  admin_municipal: "Infraestructura",
+  admin_salud: "Nutrición",
+  admin_farmacia: "Farmacia",
+};
+
 export function ProfilePage() {
-  const { user, userData, rol, nombreEnte, refreshUserData, deleteAccount } = useAuth();
+  const { user, userData, rol, esAdmin, nombreEnte, refreshUserData, deleteAccount } = useAuth();
   const navigate = useNavigate();
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -71,18 +77,23 @@ export function ProfilePage() {
       });
 
       const userRef = doc(db, "usuarios", user.uid);
-      await updateDoc(userRef, {
+      const actualizacionPerfil = {
         nombre,
-        telefono,
-        canton,
         photoURL: urlFinalFoto,
         actualizadoEn: serverTimestamp(),
-      });
+      };
+      if (!esAdmin) {
+        actualizacionPerfil.telefono = telefono;
+        actualizacionPerfil.canton = canton;
+      }
+      await updateDoc(userRef, actualizacionPerfil);
 
       await refreshUserData();
       setArchivoFoto(null);
       setPreviewUrl(urlFinalFoto);
-      setMensaje("Perfil y fotografia actualizados correctamente.");
+      setMensaje(esAdmin
+        ? "Perfil institucional actualizado correctamente."
+        : "Perfil y fotografia actualizados correctamente.");
     } catch (err) {
       setError(err.message || "Error al actualizar los datos del perfil.");
     } finally {
@@ -122,14 +133,22 @@ export function ProfilePage() {
   return (
     <div className="page-container profile-page">
       <div className="page-header">
-        <h2>Perfil de Usuario</h2>
-        <p>Administra tu información personal y tu foto de perfil.</p>
+        <h2>{esAdmin ? nombreEnte : "Perfil de Usuario"}</h2>
+        <p>
+          {esAdmin
+            ? "Actualiza el nombre visible y la fotografía de la cuenta institucional."
+            : "Administra tu información personal y tu foto de perfil."}
+        </p>
       </div>
 
       <div className="profile-card">
         <div className="profile-avatar-section">
           {previewUrl ? (
-            <img src={previewUrl} alt="Foto de perfil" className="avatar-large" />
+            <img
+              src={previewUrl}
+              alt={esAdmin ? "Fotografía institucional" : "Foto de perfil"}
+              className="avatar-large"
+            />
           ) : (
             <div className="avatar-placeholder">
               {nombre ? nombre.charAt(0).toUpperCase() : "U"}
@@ -139,6 +158,9 @@ export function ProfilePage() {
             <h3>{nombre || "Usuario"}</h3>
             <p className="text-muted">{user?.email}</p>
             <span className="badge-role">{nombreEnte}</span>
+            {esAdmin && (
+              <p className="text-muted">Área a cargo: {AREAS_POR_ROL[rol] || "Área institucional"}</p>
+            )}
           </div>
         </div>
 
@@ -147,7 +169,7 @@ export function ProfilePage() {
 
         <form onSubmit={handleGuardarPerfil} className="form-stack">
           <div className="form-group">
-            <label htmlFor="foto">Actualizar fotografia personal</label>
+            <label htmlFor="foto">{esAdmin ? "Actualizar fotografía institucional" : "Actualizar fotografia personal"}</label>
             <input
               id="foto"
               type="file"
@@ -157,7 +179,7 @@ export function ProfilePage() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="nombre">Nombre completo</label>
+            <label htmlFor="nombre">{esAdmin ? "Nombre visible" : "Nombre completo"}</label>
             <input
               id="nombre"
               type="text"
@@ -167,27 +189,29 @@ export function ProfilePage() {
             />
           </div>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="telefono">Telefono de contacto</label>
-              <input
-                id="telefono"
-                type="tel"
-                value={telefono}
-                onChange={(e) => setTelefono(e.target.value)}
-              />
-            </div>
+          {!esAdmin && (
+            <div className="form-row">
+              <div className="form-group">
+                <label htmlFor="telefono">Telefono de contacto</label>
+                <input
+                  id="telefono"
+                  type="tel"
+                  value={telefono}
+                  onChange={(e) => setTelefono(e.target.value)}
+                />
+              </div>
 
-            <div className="form-group">
-              <label htmlFor="canton">Canton de residencia</label>
-              <input
-                id="canton"
-                type="text"
-                value={canton}
-                onChange={(e) => setCanton(e.target.value)}
-              />
+              <div className="form-group">
+                <label htmlFor="canton">Canton de residencia</label>
+                <input
+                  id="canton"
+                  type="text"
+                  value={canton}
+                  onChange={(e) => setCanton(e.target.value)}
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <button type="submit" className="btn-primary" disabled={guardando}>
             {guardando ? "Guardando cambios..." : "Guardar Cambios del Perfil"}
@@ -224,7 +248,9 @@ export function ProfilePage() {
       <ConfirmDialog
         open={confirmarEliminacion}
         title="Eliminar cuenta"
-        description="Se borrarán permanentemente tu perfil y tu acceso a Costa Rica Conecta. Esta acción no se puede deshacer."
+        description={esAdmin
+          ? "Se borrarán permanentemente tu perfil institucional y tu acceso a Costa Rica Conecta. Esta acción no se puede deshacer."
+          : "Se borrarán permanentemente tu perfil y tu acceso a Costa Rica Conecta. Esta acción no se puede deshacer."}
         confirmLabel={eliminandoCuenta ? "Eliminando cuenta..." : "Eliminar mi cuenta"}
         cancelLabel="Conservar cuenta"
         confirmDisabled={eliminandoCuenta}

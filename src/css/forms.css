@@ -167,9 +167,9 @@
   width: min(100%, 420px);
   padding: 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
-  box-shadow: 0 18px 40px rgba(10, 28, 44, 0.22);
+  box-shadow: var(--shadow-card);
 }
 
 .confirm-dialog h2 {

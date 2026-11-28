@@ -95,3 +95,11 @@
   background: var(--bg);
 }
 
+.profile-page,
+.profile-page > *,
+.profile-card > *,
+.profile-avatar-section > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
