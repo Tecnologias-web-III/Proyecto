@@ -18,6 +18,7 @@ import TramitesListPage from "./modules/tramites/TramitesListPage";
 import TramiteFormPage from "./modules/tramites/TramiteFormPage";
 import TramiteDetailPage from "./modules/tramites/TramiteDetailPage";
 import HistorialTomasPage from "./modules/tramites/HistorialTomasPage";
+import NutricionRoutes from "./modules/nutricion/NutricionRoutes";
 import { Navbar } from "./shared/components/Navbar";
 import { Footer } from "./shared/components/Footer";
 
@@ -173,11 +174,7 @@ function AppLayout() {
             path="/nutricion/*"
             element={
               <ProtectedRoute soloCiudadano={true}>
-                <ModuloEnDesarrollo
-                  titulo="Módulo de Citas y Progreso Nutricional (NutriStatus)"
-                  responsable="Asignado a Perfil 3"
-                  descripcion="Gestión de citas nutricionales, cálculo automático de IMC, galería de progreso, metas de hidratación y notificaciones."
-                />
+                <NutricionRoutes />
               </ProtectedRoute>
             }
           />
@@ -185,11 +182,7 @@ function AppLayout() {
             path="/salud/*"
             element={
               <ProtectedRoute soloCiudadano={true}>
-                <ModuloEnDesarrollo
-                  titulo="Módulo de Citas y Progreso Nutricional (NutriStatus)"
-                  responsable="Asignado a Perfil 3"
-                  descripcion="Gestión de citas nutricionales, cálculo automático de IMC, galería de progreso, metas de hidratación y notificaciones."
-                />
+                <NutricionRoutes />
               </ProtectedRoute>
             }
           />
