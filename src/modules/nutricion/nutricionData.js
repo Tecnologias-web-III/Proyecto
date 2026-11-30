@@ -35,6 +35,12 @@ export const numeroValido = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
+export const nivelImc = (imc) => {
+  const n = numeroValido(imc);
+  if (n === null) return "pending";
+  return RANGOS_IMC.find(([tope]) => n < tope)?.[2] || "high";
+};
+
 export function calcularIMC(pesoKg, estaturaM) {
   const peso = numeroValido(pesoKg);
   const est = numeroValido(estaturaM);
