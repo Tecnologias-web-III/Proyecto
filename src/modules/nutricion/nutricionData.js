@@ -1,6 +1,6 @@
 import {
   addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, query,
-  serverTimestamp, updateDoc, where,
+  serverTimestamp, setDoc, updateDoc, where,
 } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
 
@@ -10,6 +10,13 @@ export const COLECCION_METAS = "metas_hidratacion";
 export const ESTADOS_CITA = ["Pendiente", "Completada", "Cancelada"];
 export const PRIORIDADES_CITA = ["Baja", "Media", "Alta"];
 export const TIPOS_FOTO_NUTRICION = ["Platillo diario", "Progreso físico"];
+export const DIAS_SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+export const HABITOS_BASE = [
+  { id: "agua", texto: "Cumplir meta diaria de agua", dias: Array(7).fill(false) },
+  { id: "frutas", texto: "Consumir 5 porciones de frutas y verduras", dias: Array(7).fill(false) },
+  { id: "azucar", texto: "Evitar bebidas azucaradas", dias: Array(7).fill(false) },
+  { id: "actividad", texto: "Realizar 30 min de actividad física", dias: Array(7).fill(false) },
+];
 
 export const CLINICAS_SUGERIDAS = [
   { id: "orotina", nombre: "Clínica Nutricional Orotina", direccion: "Costado norte del Parque de Orotina, Alajuela", lat: 9.9114, lng: -84.5242 },
@@ -182,3 +189,33 @@ export const cancelarCita = (citaId, motivoCancelacion = "") =>
   });
 
 export const eliminarCita = (citaId) => deleteDoc(doc(db, COLECCION_CITAS, citaId));
+
+export const fechaHoyCR = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
+
+export function calcularMetaHidratacion(pesoKg) {
+  const peso = numeroValido(pesoKg);
+  if (peso === null || peso < 20 || peso > 350) return null;
+  const litrosMeta = Number((peso * 0.035).toFixed(2));
+  const vasosMeta = Math.max(1, Math.ceil((litrosMeta * 1000) / 250));
+  return { peso, litrosMeta, vasosMeta };
+}
+
+export function observarMetasHidratacion(uid, recibir, fallar) {
+  if (!uid) return () => {};
+  return onSnapshot(
+    query(collection(db, COLECCION_METAS), where("userId", "==", uid)),
+    (snap) => recibir(
+      snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || ""))),
+    ),
+    fallar,
+  );
+}
+
+export function guardarMetaHidratacion(uid, fecha, payload, esNuevo = false) {
+  const ref = doc(db, COLECCION_METAS, `${uid}_${fecha}`);
+  const data = { ...payload, userId: uid, fecha, actualizadoEn: serverTimestamp() };
+  if (esNuevo) data.creadoEn = serverTimestamp();
+  return setDoc(ref, data, { merge: true });
+}
