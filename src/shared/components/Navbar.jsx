@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Bell } from "lucide-react";
 import { useAuth } from "../../modules/auth/AuthContext";
+import { useNotificacionesPortal } from "../../modules/nutricion/useNotificacionesPortal";
 
 const enlacesCiudadanos = [
   { to: "/", label: "Inicio", end: true },
@@ -23,10 +25,16 @@ export function Navbar() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [notificacionesOpen, setNotificacionesOpen] = useState(false);
+  const { alertas, noLeidas, marcarLeida, marcarTodasLeidas } = useNotificacionesPortal(
+    user?.uid,
+    Boolean(user && !esAdmin),
+  );
 
   useEffect(() => {
     setMenuOpen(false);
     setAccountMenuOpen(false);
+    setNotificacionesOpen(false);
   }, [location.pathname]);
 
   if (!user) return null;
@@ -81,13 +89,33 @@ export function Navbar() {
         </nav>
 
         <div className="navbar-user">
+          {!esAdmin && (
+            <button
+              type="button"
+              className="navbar-notif-btn"
+              aria-label="Abrir panel de alertas y notificaciones"
+              aria-expanded={notificacionesOpen}
+              onClick={() => {
+                setNotificacionesOpen((isOpen) => !isOpen);
+                setAccountMenuOpen(false);
+              }}
+            >
+              <Bell size={18} aria-hidden="true" />
+              {noLeidas > 0 && (
+                <span className="navbar-notif-badge">{noLeidas > 9 ? "9+" : noLeidas}</span>
+              )}
+            </button>
+          )}
           <button
             type="button"
             className="navbar-profile"
             aria-label="Abrir menú de usuario"
             aria-expanded={accountMenuOpen}
             aria-haspopup="menu"
-            onClick={() => setAccountMenuOpen((isOpen) => !isOpen)}
+            onClick={() => {
+              setAccountMenuOpen((isOpen) => !isOpen);
+              setNotificacionesOpen(false);
+            }}
           >
             {photoURL ? (
               <img src={photoURL} alt="" className="navbar-avatar" />
@@ -98,6 +126,36 @@ export function Navbar() {
             )}
           </button>
           <span className="user-name">{nombre}</span>
+          {!esAdmin && notificacionesOpen && (
+            <div className="navbar-notif-menu" role="region" aria-label="Panel de alertas">
+              <div className="navbar-notif-head">
+                <strong>Notificaciones</strong>
+                {noLeidas > 0 && (
+                  <button type="button" className="navbar-notif-clear" onClick={marcarTodasLeidas}>
+                    Marcar leídas
+                  </button>
+                )}
+              </div>
+              {alertas.length === 0 ? (
+                <p className="navbar-notif-empty">Sin alertas recientes.</p>
+              ) : (
+                <ul className="navbar-notif-list">
+                  {alertas.slice(0, 5).map((alerta) => (
+                    <li key={alerta.id} className={alerta.leida ? "is-read" : ""}>
+                      <Link to={alerta.ruta} onClick={() => marcarLeida(alerta.id)}>
+                        <span className="navbar-notif-tag">{alerta.tipo}</span>
+                        <strong>{alerta.titulo}</strong>
+                        <small>{alerta.detalle}</small>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to="/salud/notificaciones" className="navbar-notif-all">
+                Ver centro de notificaciones
+              </Link>
+            </div>
+          )}
           {accountMenuOpen && (
             <div className="navbar-account-menu" role="menu">
               <div className="navbar-account-summary">

@@ -301,3 +301,22 @@
   border-color: var(--secondary);
   color: var(--secondary-dark);
 }
+
+.nutricion-btn-sm.is-active-filter {
+  background: var(--secondary);
+  border-color: var(--secondary);
+  color: #ffffff;
+}
+
+.nutricion-alert-item {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--secondary);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.nutricion-alert-item.is-read { opacity: 0.75; border-left-color: var(--border); }
+.nutricion-alert-item h3 { color: var(--primary-dark); font-size: 1.02rem; }
