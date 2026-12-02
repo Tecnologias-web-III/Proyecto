@@ -21,8 +21,25 @@ import HistorialTomasPage from "./modules/tramites/HistorialTomasPage";
 import NutricionRoutes from "./modules/nutricion/NutricionRoutes";
 import { Navbar } from "./shared/components/Navbar";
 import { Footer } from "./shared/components/Footer";
+import ReportesListPage from "./modules/infraestructura/ReportesListPage";
+import ReporteFormPage from "./modules/infraestructura/ReporteFormPage";
+import ReporteDetailPage from "./modules/infraestructura/ReporteDetailPage";
+import EspecialistasCatalogo from "./modules/infraestructura/EspecialistasCatalogo";
 
 function ModuloEnDesarrollo({ titulo, responsable, descripcion, children }) {
+  if (titulo.includes("Infraestructura")) {
+    return (
+      <Routes>
+        <Route index element={<ReportesListPage />} />
+        <Route path="reportes" element={<ReportesListPage />} />
+        <Route path="reportes/nuevo" element={<ReporteFormPage />} />
+        <Route path="reportes/editar/:reporteId" element={<ReporteFormPage />} />
+        <Route path="reportes/:reporteId" element={<ReporteDetailPage />} />
+        <Route path="especialistas" element={<EspecialistasCatalogo />} />
+        <Route path="*" element={<Navigate to="reportes" replace />} />
+      </Routes>
+    );
+  }
   return (
     <div className="page-container">
       <div className="placeholder-card">
