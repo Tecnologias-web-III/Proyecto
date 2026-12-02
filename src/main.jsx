@@ -13,6 +13,7 @@ import "./css/footer.css";
 import "./css/profile.css";
 import "./css/admin.css";
 import "./css/responsive.css";
+import "./modules/infraestructura/infraestructura.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
