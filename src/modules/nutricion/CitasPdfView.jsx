@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import NutricionNav from "./NutricionNav";
 import {
   ESTADOS_CITA, claseEstadoCita, formatearFechaCita, nivelImc,
-  normalizarTexto, numeroValido, observarCitas,
+  normalizarTexto, numeroValido, observarAntropometria, observarCitas,
 } from "./nutricionData";
 import { generarPdfNutricion } from "./nutricionPdf";
 import "./nutricion.css";
@@ -18,6 +18,7 @@ const variacion = (actual, previo, unidad) => {
 export default function CitasPdfView() {
   const { user, userData } = useAuth();
   const [citas, setCitas] = useState([]);
+  const [mediciones, setMediciones] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
   const [estado, setEstado] = useState("");
@@ -29,11 +30,17 @@ export default function CitasPdfView() {
   useEffect(() => {
     if (!user?.uid) return undefined;
     setCargando(true);
-    return observarCitas(
+    const unsubscribeCitas = observarCitas(
       user.uid,
       (lista) => { setCitas(lista); setCargando(false); setErrorCarga(false); },
       () => { setErrorCarga(true); setCargando(false); },
     );
+    const unsubscribeMediciones = observarAntropometria(
+      user.uid,
+      (lista) => { setMediciones(lista); setCargando(false); setErrorCarga(false); },
+      () => { setErrorCarga(true); setCargando(false); },
+    );
+    return () => { unsubscribeCitas(); unsubscribeMediciones(); };
   }, [user?.uid]);
 
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
@@ -56,9 +63,10 @@ export default function CitasPdfView() {
     });
   }, [citas, estado, desde, hasta, rangoInvalido]);
 
-  const evolucionImc = useMemo(() =>
-    [...citasFiltradas].reverse().filter((c) => numeroValido(c.peso) !== null || numeroValido(c.imc) !== null),
-  [citasFiltradas]);
+  const evolucionImc = useMemo(() => mediciones.filter((registro) => {
+    const fechaRegistro = registro.fechaDia || registro.fecha || "";
+    return (!desde || fechaRegistro >= desde) && (!hasta || fechaRegistro <= hasta);
+  }).reverse(), [desde, hasta, mediciones]);
 
   const ultimoImcReg = evolucionImc[evolucionImc.length - 1];
   const ultimoImcTexto = ultimoImcReg?.imc != null
@@ -70,16 +78,16 @@ export default function CitasPdfView() {
     paciente, emision, estado, periodo: periodoTexto,
     totalCitas: citasFiltradas.length, ultimoImc: ultimoImcTexto,
     filasImc: evolucionImc.map((c, i) => [
-      formatearFechaCita(c.fechaCita, c.horaCita),
+      formatearFechaCita(c.fecha || c.fechaDia),
       c.peso != null ? `${c.peso} kg` : "—",
-      c.estatura != null ? `${c.estatura} m` : "—",
+      c.estaturaCm != null ? `${c.estaturaCm} cm` : `${Math.round(Number(c.estatura) * 100)} cm`,
       c.imc ?? "—",
       c.categoriaImc || "—",
       i === 0 ? "Inicial" : variacion(numeroValido(c.peso), numeroValido(evolucionImc[i - 1].peso), "kg"),
     ]),
     filasCitas: citasFiltradas.map((c) => [
-      formatearFechaCita(c.fechaCita, c.horaCita),
-      c.nombreEspecialista || c.especialista || "—",
+      formatearFechaCita(c.fechaAsignada || c.fechaCita || c.fecha, c.horaAsignada || c.horaCita),
+      c.doctorAsignadoNombre || c.doctorAsignado || c.nombreEspecialista || c.especialista || "—",
       c.clinica || "—",
       c.motivo || c.descripcion || "—",
       c.estado || "Pendiente",
@@ -180,9 +188,9 @@ export default function CitasPdfView() {
                   <tbody>
                     {evolucionImc.map((c, i) => (
                       <tr key={c.id}>
-                        <td>{formatearFechaCita(c.fechaCita, c.horaCita)}</td>
+                        <td>{formatearFechaCita(c.fecha)}</td>
                         <td>{c.peso != null ? `${c.peso} kg` : "—"}</td>
-                        <td>{c.estatura != null ? `${c.estatura} m` : "—"}</td>
+                        <td>{c.estaturaCm != null ? `${c.estaturaCm} cm` : `${Math.round(Number(c.estatura) * 100)} cm`}</td>
                         <td>{c.imc ?? "—"}</td>
                         <td>{c.categoriaImc ? <span className={`nutricion-badge is-${nivelImc(c.imc)}`}>{c.categoriaImc}</span> : "—"}</td>
                         <td>{i === 0 ? "Inicial" : variacion(numeroValido(c.peso), numeroValido(evolucionImc[i - 1].peso), "kg")}</td>

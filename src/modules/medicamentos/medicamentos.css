@@ -6,16 +6,16 @@
 }
 
 .med-numero-alerta {
-  color: #8f2222;
+  color: #114b72;
 }
 
 .med-banner-alerta {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #fdecec;
-  color: #8f2222;
-  border: 1px solid #ebc9c9;
+  background: #eef3f7;
+  color: #114b72;
+  border: 1px solid #137a6b;
   border-radius: 8px;
   padding: 0.75rem 1rem;
   margin: 0.75rem 0;
@@ -39,10 +39,10 @@
 
 .med-tarjeta {
   background: #fff;
-  border: 2px solid #b42318;
-  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   padding: 1.25rem;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 3px 12px rgba(17, 75, 114, 0.05);
   display: grid;
   gap: 0.75rem;
 }
@@ -51,7 +51,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #b42318;
+  background: #114b72;
   color: #fff;
   margin: -1.25rem -1.25rem 0;
   padding: 0.6rem 1.25rem;
@@ -74,7 +74,7 @@
 
 .med-tarjeta-sangre strong {
   font-size: 2.4rem;
-  color: #b42318;
+  color: #114b72;
   line-height: 1;
 }
 
@@ -128,4 +128,132 @@
   .med-farmacias-layout {
     grid-template-columns: 1fr;
   }
+}
+
+.med-contexto {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  background: #ffffff;
+}
+
+.med-contexto > .nutricion-field {
+  max-width: 32rem;
+}
+
+.med-owner-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.med-owner-bar > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+}
+
+.med-owner-label {
+  color: #114b72;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.med-owner-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.med-owner-pill {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 36px;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.med-owner-pill.is-selected {
+  border-color: #114b72;
+  color: #ffffff;
+  background: #114b72;
+}
+
+.med-owner-add {
+  flex: 0 0 auto;
+  border-color: #137a6b;
+  color: #137a6b;
+}
+
+.med-dependent-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #eef3f7;
+}
+
+.med-dependent-summary > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+  color: #114b72;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.med-allergy-note {
+  padding: 0.55rem;
+  border-left: 3px solid #137a6b;
+  border-radius: 6px;
+  background: #eef3f7;
+  color: #114b72;
+}
+
+.med-expired-alert {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #114b72;
+  border-radius: 8px;
+  background: #eef3f7;
+  color: #114b72;
+  font-weight: 700;
+}
+
+.med-origen {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid #137a6b;
+  border-radius: 999px;
+  color: #114b72;
+  background: #eef3f7;
+  font-size: 0.75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.med-origen.is-institucional {
+  border-color: #137a6b;
+  color: #137a6b;
 }

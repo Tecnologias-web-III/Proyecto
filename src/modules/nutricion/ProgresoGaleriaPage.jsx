@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus, Pencil } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
-  TIPOS_FOTO_NUTRICION, formatearFechaCita, nivelImc, numeroValido, observarCitas,
+  TIPOS_FOTO_NUTRICION, formatearFechaCita, nivelImc, numeroValido,
+  observarAntropometria, observarCitas,
 } from "./nutricionData";
 import "./nutricion.css";
 
@@ -40,7 +41,7 @@ function GraficaImc({ puntos }) {
           <circle cx={c.x} cy={c.y} r="4.5" fill="#114b72" />
           <text x={c.x} y={c.y - 9} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0b3552">{c.imc}</text>
           {(coords.length <= 6 || i === 0 || i === coords.length - 1 || i % Math.ceil(coords.length / 5) === 0) && (
-            <text x={c.x} y={h - 6} textAnchor="middle" fontSize="10" fill="#516475">{c.fechaCita}</text>
+            <text x={c.x} y={h - 6} textAnchor="middle" fontSize="10" fill="#516475">{c.fecha || c.fechaCita}</text>
           )}
         </g>
       ))}
@@ -52,6 +53,7 @@ export default function ProgresoGaleriaPage() {
   const { user } = useAuth();
   const basePath = useNutricionBasePath();
   const [citas, setCitas] = useState([]);
+  const [medicionesClinicas, setMedicionesClinicas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(false);
   const [desde, setDesde] = useState("");
@@ -61,11 +63,17 @@ export default function ProgresoGaleriaPage() {
   useEffect(() => {
     if (!user?.uid) return undefined;
     setCargando(true);
-    return observarCitas(
+    const unsubscribeCitas = observarCitas(
       user.uid,
       (lista) => { setCitas(lista); setCargando(false); setError(false); },
       () => { setError(true); setCargando(false); },
     );
+    const unsubscribeMediciones = observarAntropometria(
+      user.uid,
+      (lista) => { setMedicionesClinicas(lista); setCargando(false); setError(false); },
+      () => { setError(true); setCargando(false); },
+    );
+    return () => { unsubscribeCitas(); unsubscribeMediciones(); };
   }, [user?.uid]);
 
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
@@ -77,10 +85,13 @@ export default function ProgresoGaleriaPage() {
     });
   }, [citas, desde, hasta, rangoInvalido]);
 
-  const mediciones = useMemo(
-    () => cronologicas.filter((c) => numeroValido(c.peso) !== null || numeroValido(c.imc) !== null),
-    [cronologicas],
-  );
+  const mediciones = useMemo(() => {
+    if (rangoInvalido) return [];
+    return [...medicionesClinicas].reverse().filter((registro) => {
+      const fechaRegistro = registro.fechaDia || registro.fecha || "";
+      return (!desde || fechaRegistro >= desde) && (!hasta || fechaRegistro <= hasta);
+    });
+  }, [desde, hasta, medicionesClinicas, rangoInvalido]);
   const fotos = useMemo(
     () => cronologicas.filter((c) => (c.fotoURL || c.imagenUrl) && (!tipoFoto || c.tipoFoto === tipoFoto)),
     [cronologicas, tipoFoto],
@@ -97,10 +108,10 @@ export default function ProgresoGaleriaPage() {
       <header className="nutricion-header">
         <div>
           <h1>Galería de Progreso y Evolución</h1>
-          <p>Compara fotografías de platillos o evolución física y consulta tu historial de peso e IMC por fechas.</p>
+          <p>Consulta tus fotografías y el historial de peso e IMC registrado por el Centro de Salud.</p>
         </div>
         <Link to={`${basePath}/nueva`} className="btn-primary">
-          <CalendarPlus size={18} aria-hidden="true" /> Registrar medición / foto
+          <CalendarPlus size={18} aria-hidden="true" /> Solicitar cita
         </Link>
       </header>
       <NutricionNav />
@@ -161,7 +172,7 @@ export default function ProgresoGaleriaPage() {
               <div className="nutricion-table-wrap">
                 <table className="data-table" aria-label="Evolución de peso e IMC">
                   <thead>
-                    <tr><th>Fecha</th><th>Especialista</th><th>Peso</th><th>Estatura</th><th>IMC</th><th>Variación</th><th>Cita</th></tr>
+                    <tr><th>Fecha</th><th>Especialista / ente</th><th>Peso</th><th>Estatura</th><th>IMC</th><th>Variación</th></tr>
                   </thead>
                   <tbody>
                     {mediciones.map((c, idx) => {
@@ -169,16 +180,15 @@ export default function ProgresoGaleriaPage() {
                       const varPeso = prev ? deltaTexto(numeroValido(c.peso), numeroValido(prev.peso), "kg") : "Inicial";
                       return (
                         <tr key={c.id}>
-                          <td>{formatearFechaCita(c.fechaCita, c.horaCita)}</td>
-                          <td>{c.nombreEspecialista || c.especialista || "—"}</td>
+                          <td>{formatearFechaCita(c.fecha)}</td>
+                          <td>{c.doctorAsignadoNombre || c.doctorAsignado || c.registradoPor || "Centro de Salud Integral"}</td>
                           <td>{c.peso ? `${c.peso} kg` : "—"}</td>
-                          <td>{c.estatura ? `${c.estatura} m` : "—"}</td>
+                          <td>{c.estaturaCm ?? Math.round(Number(c.estatura) * 100)} cm</td>
                           <td>
                             {c.imc ?? "—"}{" "}
                             {c.categoriaImc && <span className={`nutricion-badge is-${nivelImc(c.imc)}`}>{c.categoriaImc}</span>}
                           </td>
                           <td>{varPeso}</td>
-                          <td><Link to={`${basePath}/editar/${c.id}`} className="nutricion-btn-sm"><Pencil size={13} aria-hidden="true" /> Ver</Link></td>
                         </tr>
                       );
                     })}
@@ -202,7 +212,6 @@ export default function ProgresoGaleriaPage() {
                     <img src={item.fotoURL || item.imagenUrl} alt={`${label} nutricional`} />
                     <small className="text-muted">
                       {formatearFechaCita(item.fechaCita, item.horaCita)}
-                      {item.peso ? ` · ${item.peso} kg` : ""}{item.imc ? ` · IMC ${item.imc}` : ""}
                     </small>
                   </article>
                 ))}
@@ -222,10 +231,9 @@ export default function ProgresoGaleriaPage() {
                     <img src={c.fotoURL || c.imagenUrl} alt={c.tipoFoto || "Foto nutricional"} className="nutricion-thumb" />
                     <div className="nutricion-cita-meta">
                       <p><strong>Especialista:</strong> {c.nombreEspecialista || c.especialista || "—"}</p>
-                      {c.imc !== null && c.imc !== undefined && <p><strong>IMC:</strong> {c.imc} ({c.categoriaImc}) · {c.peso} kg</p>}
                       {c.motivo && <p>{c.motivo}</p>}
                     </div>
-                    <Link to={`${basePath}/editar/${c.id}`} className="nutricion-btn-sm"><Pencil size={14} aria-hidden="true" /> Ver / editar cita</Link>
+                    <Link to={basePath} className="nutricion-btn-sm">Ver citas</Link>
                   </article>
                 ))}
               </div>

@@ -33,8 +33,8 @@ const ROLES_ADMIN = new Set(["admin_municipal", "admin_salud", "admin_farmacia"]
 const NOMBRES_ENTE = {
   ciudadano: "Ciudadano",
   admin_municipal: "Municipalidad Cantonal",
-  admin_salud: "Centro de Salud",
-  admin_farmacia: "Farmacia Comunitaria",
+  admin_salud: "Centro de Salud Integral",
+  admin_farmacia: "Centro de Salud Integral",
 };
 let persistencePromise;
 
@@ -46,8 +46,14 @@ function normalizarRol(rol) {
 export async function verificarUltimaCuentaInstitucional(rol) {
   if (!ROLES_ADMIN.has(rol)) return;
 
+  const rolesConsulta = rol === "admin_salud" || rol === "admin_farmacia"
+    ? ["admin_salud", "admin_farmacia"]
+    : [rol];
   const cuentas = await getDocs(
-    query(collection(db, "usuarios"), where("rol", "==", rol)),
+    query(
+      collection(db, "usuarios"),
+      where("rol", rolesConsulta.length > 1 ? "in" : "==", rolesConsulta.length > 1 ? rolesConsulta : rol),
+    ),
   );
   if (cuentas.size <= 1) {
     throw new Error(
@@ -278,17 +284,59 @@ export function AuthProvider({ children }) {
     setUserData(null);
   };
 
-  const rol = normalizarRol(userData?.rol);
+  const rolOriginal = normalizarRol(userData?.rol);
+  const esLegacyFarmacia = rolOriginal === "admin_farmacia";
+  const perfilUsuario = userData
+    ? esLegacyFarmacia
+      ? {
+          ...userData,
+          rol: "admin_salud",
+          nivelInstitucional: "colaborador",
+          cargoArea: "Farmacia",
+          activo: userData.activo !== false,
+        }
+      : userData
+    : null;
+  const rol = normalizarRol(perfilUsuario?.rol);
   const esAdmin = ROLES_ADMIN.has(rol);
+  const esDirectorEnte = esAdmin && perfilUsuario?.nivelInstitucional !== "colaborador";
+  const esColaboradorEnte = esAdmin && perfilUsuario?.nivelInstitucional === "colaborador";
+  const esFarmaceutico = esColaboradorEnte && (
+    rolOriginal === "admin_farmacia"
+    || perfilUsuario?.rol === "admin_farmacia"
+    || String(perfilUsuario?.cargoArea || "").toLowerCase().includes("farmacia")
+  );
+  const areaSalud = String(perfilUsuario?.cargoArea || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+  const esMedico = esColaboradorEnte
+    && perfilUsuario?.rol === "admin_salud"
+    && !esFarmaceutico
+    && (areaSalud.includes("medicina general") || areaSalud.includes("nutricion"));
   const nombreEnte = NOMBRES_ENTE[rol];
+
+  useEffect(() => {
+    if (!user || !esColaboradorEnte || perfilUsuario?.activo !== false) return;
+    signOut(auth).catch((error) => {
+      console.error("No se pudo cerrar la sesión de una cuenta institucional inactiva:", error);
+    });
+  }, [user, esColaboradorEnte, perfilUsuario?.activo]);
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        userData,
+        userData: perfilUsuario,
+        perfilUsuario,
         rol,
+        rolOriginal,
         esAdmin,
+        esDirectorEnte,
+        esColaboradorEnte,
+        esFarmaceutico,
+        esMedico,
         nombreEnte,
         loading,
         logout,
