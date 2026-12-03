@@ -119,7 +119,7 @@ function grupoEstado(estado) {
 }
 
 function prioridadDe(registro) {
-  const prioridad = normalizarTexto(registro.prioridad);
+  const prioridad = normalizarTexto(registro.prioridad ?? registro.severidad);
   if (prioridad === "alta") return "Alta";
   if (prioridad === "media") return "Media";
   if (prioridad === "baja") return "Baja";
