@@ -162,3 +162,20 @@ export default function MedicamentoFormPage() {
           </label>
           {preview && (
             <div className="nutricion-photo-preview">
+              <img src={preview} alt="Vista previa del medicamento" />
+              <p>{archivo ? archivo.name : "Fotografía guardada"}</p>
+            </div>
+          )}
+
+          <div className="nutricion-actions">
+            <button type="submit" className="btn-primary" disabled={guardando}>
+              <Save size={16} aria-hidden="true" />
+              {guardando ? "Guardando…" : medId ? "Guardar cambios" : "Agregar medicamento"}
+            </button>
+            <Link to={base} className="btn-secondary">Cancelar</Link>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
