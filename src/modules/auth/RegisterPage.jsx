@@ -13,7 +13,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  Search,
   UserRound,
 } from "lucide-react";
 import { auth, db, googleProvider } from "../../config/firebaseConfig";
@@ -30,7 +29,6 @@ export function RegisterPage() {
   const [telefono, setTelefono] = useState("");
   const [provincia, setProvincia] = useState("Alajuela");
   const [canton, setCanton] = useState("Orotina");
-  const [filtroCanton, setFiltroCanton] = useState("");
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [confirmarPassword, setConfirmarPassword] = useState("");
@@ -38,13 +36,15 @@ export function RegisterPage() {
   const [mostrarConfirmarPassword, setMostrarConfirmarPassword] = useState(false);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
-  const cantonesFiltrados = CANTONES_POR_PROVINCIA[provincia].filter((nombreCanton) =>
-    nombreCanton.toLocaleLowerCase("es").includes(filtroCanton.trim().toLocaleLowerCase("es")),
-  );
 
   const handleRegistro = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!CANTONES_POR_PROVINCIA[provincia].includes(canton)) {
+      setError("Selecciona un cantón válido de la provincia elegida.");
+      return;
+    }
 
     if (password !== confirmarPassword) {
       setError("Las contraseñas no coinciden.");
@@ -99,7 +99,9 @@ export function RegisterPage() {
           correo: resultado.user.email || "",
           telefono: "",
           provincia,
-          canton: canton || CANTONES_POR_PROVINCIA[provincia][0],
+          canton: CANTONES_POR_PROVINCIA[provincia].includes(canton)
+            ? canton
+            : CANTONES_POR_PROVINCIA[provincia][0],
           photoURL: resultado.user.photoURL || "",
           rol: "ciudadano",
           creadoEn: serverTimestamp(),
@@ -180,7 +182,6 @@ export function RegisterPage() {
                     onChange={(e) => {
                       setProvincia(e.target.value);
                       setCanton("");
-                      setFiltroCanton("");
                     }}
                     required
                   >
@@ -195,46 +196,25 @@ export function RegisterPage() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="filtroCanton">Cantón</label>
-              <div className="auth-input-wrap">
-                <Search className="auth-input-icon" size={18} aria-hidden="true" />
-                <input
-                  id="filtroCanton"
-                  type="search"
-                  value={filtroCanton}
-                  onChange={(e) => {
-                    const nuevoFiltro = e.target.value;
-                    setFiltroCanton(nuevoFiltro);
-                    if (!canton.toLocaleLowerCase("es").includes(nuevoFiltro.trim().toLocaleLowerCase("es"))) {
-                      setCanton("");
-                    }
-                  }}
-                  placeholder="Filtrar cantones de la provincia"
-                  aria-controls="canton"
-                />
-              </div>
+              <label htmlFor="canton">Cantón</label>
               <div className="auth-input-wrap">
                 <MapPin className="auth-input-icon" size={18} aria-hidden="true" />
-                <select
+                <input
                   id="canton"
+                  type="text"
+                  list="cantones-provincia"
                   value={canton}
                   onChange={(e) => setCanton(e.target.value)}
+                  placeholder="Seleccione o busque un cantón"
                   required
-                >
-                  <option value="" disabled>
-                    Seleccione un cantón
-                  </option>
-                  {cantonesFiltrados.map((nombreCanton) => (
+                />
+                <datalist id="cantones-provincia">
+                  {CANTONES_POR_PROVINCIA[provincia].map((nombreCanton) => (
                     <option key={nombreCanton} value={nombreCanton}>
                       {nombreCanton}
                     </option>
                   ))}
-                  {cantonesFiltrados.length === 0 && (
-                    <option value="" disabled>
-                      No hay cantones que coincidan
-                    </option>
-                  )}
-                </select>
+                </datalist>
               </div>
             </div>
 
