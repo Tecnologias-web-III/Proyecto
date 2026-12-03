@@ -13,17 +13,24 @@ import {
   Mail,
   MapPin,
   Phone,
+  Search,
   UserRound,
 } from "lucide-react";
 import { auth, db, googleProvider } from "../../config/firebaseConfig";
 import { AuthCarousel } from "./AuthCarousel";
 import { GoogleIcon } from "../../shared/components/GoogleIcon";
+import {
+  CANTONES_POR_PROVINCIA,
+  PROVINCIAS_COSTA_RICA,
+} from "../../shared/utils/cantonesCostaRica";
 
 export function RegisterPage() {
   const navigate = useNavigate();
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [provincia, setProvincia] = useState("Alajuela");
   const [canton, setCanton] = useState("Orotina");
+  const [filtroCanton, setFiltroCanton] = useState("");
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [confirmarPassword, setConfirmarPassword] = useState("");
@@ -31,6 +38,9 @@ export function RegisterPage() {
   const [mostrarConfirmarPassword, setMostrarConfirmarPassword] = useState(false);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
+  const cantonesFiltrados = CANTONES_POR_PROVINCIA[provincia].filter((nombreCanton) =>
+    nombreCanton.toLocaleLowerCase("es").includes(filtroCanton.trim().toLocaleLowerCase("es")),
+  );
 
   const handleRegistro = async (e) => {
     e.preventDefault();
@@ -52,6 +62,7 @@ export function RegisterPage() {
         nombre,
         correo,
         telefono,
+        provincia,
         canton,
         photoURL: "",
         rol: "ciudadano",
@@ -87,7 +98,8 @@ export function RegisterPage() {
           nombre: resultado.user.displayName || "Usuario Comunitario",
           correo: resultado.user.email || "",
           telefono: "",
-          canton: canton || "Orotina",
+          provincia,
+          canton: canton || CANTONES_POR_PROVINCIA[provincia][0],
           photoURL: resultado.user.photoURL || "",
           rol: "ciudadano",
           creadoEn: serverTimestamp(),
@@ -159,18 +171,70 @@ export function RegisterPage() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="canton">Cantón</label>
+                <label htmlFor="provincia">Provincia</label>
                 <div className="auth-input-wrap">
                   <MapPin className="auth-input-icon" size={18} aria-hidden="true" />
-                  <input
-                    id="canton"
-                    type="text"
-                    value={canton}
-                    onChange={(e) => setCanton(e.target.value)}
-                    placeholder="Cantón"
+                  <select
+                    id="provincia"
+                    value={provincia}
+                    onChange={(e) => {
+                      setProvincia(e.target.value);
+                      setCanton("");
+                      setFiltroCanton("");
+                    }}
                     required
-                  />
+                  >
+                    {PROVINCIAS_COSTA_RICA.map((nombreProvincia) => (
+                      <option key={nombreProvincia} value={nombreProvincia}>
+                        {nombreProvincia}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="filtroCanton">Cantón</label>
+              <div className="auth-input-wrap">
+                <Search className="auth-input-icon" size={18} aria-hidden="true" />
+                <input
+                  id="filtroCanton"
+                  type="search"
+                  value={filtroCanton}
+                  onChange={(e) => {
+                    const nuevoFiltro = e.target.value;
+                    setFiltroCanton(nuevoFiltro);
+                    if (!canton.toLocaleLowerCase("es").includes(nuevoFiltro.trim().toLocaleLowerCase("es"))) {
+                      setCanton("");
+                    }
+                  }}
+                  placeholder="Filtrar cantones de la provincia"
+                  aria-controls="canton"
+                />
+              </div>
+              <div className="auth-input-wrap">
+                <MapPin className="auth-input-icon" size={18} aria-hidden="true" />
+                <select
+                  id="canton"
+                  value={canton}
+                  onChange={(e) => setCanton(e.target.value)}
+                  required
+                >
+                  <option value="" disabled>
+                    Seleccione un cantón
+                  </option>
+                  {cantonesFiltrados.map((nombreCanton) => (
+                    <option key={nombreCanton} value={nombreCanton}>
+                      {nombreCanton}
+                    </option>
+                  ))}
+                  {cantonesFiltrados.length === 0 && (
+                    <option value="" disabled>
+                      No hay cantones que coincidan
+                    </option>
+                  )}
+                </select>
               </div>
             </div>
 

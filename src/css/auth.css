@@ -383,6 +383,16 @@
   box-shadow: none;
 }
 
+.auth-form-box .auth-input-wrap select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0;
+  border: 0;
+  color: var(--text-main);
+  background: transparent;
+  font: inherit;
+}
+
 .auth-password-toggle {
   display: inline-flex;
   flex: 0 0 auto;
