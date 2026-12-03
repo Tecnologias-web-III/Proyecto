@@ -19,6 +19,7 @@ import TramiteFormPage from "./modules/tramites/TramiteFormPage";
 import TramiteDetailPage from "./modules/tramites/TramiteDetailPage";
 import HistorialTomasPage from "./modules/tramites/HistorialTomasPage";
 import NutricionRoutes from "./modules/nutricion/NutricionRoutes";
+import MedicamentosRoutes from "./modules/medicamentos/MedicamentosRoutes";
 import { Navbar } from "./shared/components/Navbar";
 import { Footer } from "./shared/components/Footer";
 import ReportesListPage from "./modules/infraestructura/ReportesListPage";
@@ -207,13 +208,7 @@ function AppLayout() {
             path="/medicamentos/*"
             element={
               <ProtectedRoute soloCiudadano={true}>
-                <ModuloEnDesarrollo
-                  titulo="Módulo de Inventario de Medicamentos y Farmacias (MedicApp)"
-                  responsable="Asignado a Perfil 4"
-                  descripcion="Botiquín personal con alertas de stock bajo, tarjeta digital de emergencia médica y mapa interactivo de farmacias."
-                >
-                  <Link to="/medicamentos/historial">Historial de tomas</Link>
-                </ModuloEnDesarrollo>
+                <MedicamentosRoutes />
               </ProtectedRoute>
             }
           />
@@ -221,13 +216,7 @@ function AppLayout() {
             path="/botiquin/*"
             element={
               <ProtectedRoute soloCiudadano={true}>
-                <ModuloEnDesarrollo
-                  titulo="Módulo de Inventario de Medicamentos y Farmacias (MedicApp)"
-                  responsable="Asignado a Perfil 4"
-                  descripcion="Botiquín personal con alertas de stock bajo, tarjeta digital de emergencia médica y mapa interactivo de farmacias."
-                >
-                  <Link to="/botiquin/historial">Historial de tomas</Link>
-                </ModuloEnDesarrollo>
+                <MedicamentosRoutes />
               </ProtectedRoute>
             }
           />
