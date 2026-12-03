@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { areas, coleccionesPorArea, crearTramite, nombreRegistro, prioridades } from "./tramitesData";
 import { useRegistrosTramites } from "./useRegistrosTramites";
@@ -34,7 +35,10 @@ export default function TramiteFormPage() {
   return (
     <section className="page-container tramites-page">
       <header className="page-header">
-        <Link to="/tramites">Volver a trámites</Link>
+        <Link className="tramites-volver" to="/tramites">
+          <ArrowLeft size={17} aria-hidden="true" />
+          Volver a trámites
+        </Link>
         <h1>Registrar trámite</h1>
       </header>
       <form className="placeholder-card tramites-form" onSubmit={guardar}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { cargarFavicon, codigoVisible, crearComprobante } from "./comprobanteTramite";
 import { cambiarEstado, historialComoArray, mostrarFecha, observarTramite, transiciones } from "./tramitesData";
@@ -100,7 +100,10 @@ function Detalle({ id, uid, gestor }) {
   return (
     <section className="page-container tramites-page">
       <header className="page-header">
-        <Link to="/tramites">Volver a trámites</Link>
+        <Link className="tramites-volver" to="/tramites">
+          <ArrowLeft size={17} aria-hidden="true" />
+          Volver a trámites
+        </Link>
         <h1>Detalle del trámite</h1>
       </header>
       {!consulta && <p role="status">Cargando trámite…</p>}
