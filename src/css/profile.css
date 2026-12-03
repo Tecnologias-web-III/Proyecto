@@ -1,7 +1,7 @@
 .profile-card,
 .placeholder-card {
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 12px;
   box-shadow: var(--shadow-card);
 }
 
@@ -36,7 +36,7 @@
   padding: 1.25rem;
   border: 1px solid var(--border);
   border-left: 4px solid var(--primary);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--primary-soft);
 }
 

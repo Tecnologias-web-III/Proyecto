@@ -80,26 +80,28 @@ export function useNotificacionesPortal(uid, enabled = true) {
 
     citas.forEach((c) => {
       const est = normalizarTexto(c.estado || "pendiente");
-      if (["pendiente", "en revision", "en atencion"].includes(est) && c.fechaCita) {
-        const info = analizarCancelacion(c.fechaCita, c.horaCita);
-        const hora = /^\d{2}:\d{2}$/.test(String(c.horaCita || "")) ? c.horaCita : "08:00";
-        const msCita = new Date(`${c.fechaCita}T${hora}:00-06:00`).getTime();
+      const fechaCitaVisual = c.fechaAsignada || c.fechaCita || c.fecha;
+      const horaCitaVisual = c.horaAsignada || c.horaCita;
+      if (["pendiente", "en revision", "en atencion"].includes(est) && fechaCitaVisual) {
+        const info = analizarCancelacion(fechaCitaVisual, horaCitaVisual);
+        const hora = /^\d{2}:\d{2}$/.test(String(horaCitaVisual || "")) ? horaCitaVisual : "08:00";
+        const msCita = new Date(`${fechaCitaVisual}T${hora}:00-06:00`).getTime();
         const diffHoras = Number.isFinite(msCita) ? (msCita - Date.now()) / 3_600_000 : 999;
         if (diffHoras > -2 && diffHoras <= 72) {
           lista.push({
             id: `cita-${c.id}`, tipo: "Cita", urgente: info.tardia,
-            titulo: `Próxima cita: ${c.nombreEspecialista || c.especialista || "Nutricionista"}`,
-            detalle: `${formatearFechaCita(c.fechaCita, c.horaCita)} · ${c.clinica || "Consulta nutricional"}`,
-            fecha: c.fechaCita, ruta: "/salud",
+            titulo: `Próxima cita: ${c.doctorAsignadoNombre || c.doctorAsignado || c.nombreEspecialista || c.especialista || "Especialista"}`,
+            detalle: `${formatearFechaCita(fechaCitaVisual, horaCitaVisual)} · ${c.clinica || c.tipoConsulta || "Consulta médica"}`,
+            fecha: fechaCitaVisual, ruta: "/salud",
           });
         }
       }
-      if (c.indicacionesSeguimiento || c.observacionTecnica) {
+      if (c.observacionPaciente || c.indicacionesSeguimiento) {
         lista.push({
           id: `cita-seg-${c.id}`, tipo: "Aviso", urgente: false,
-          titulo: "Indicaciones del Centro de Salud",
-          detalle: c.indicacionesSeguimiento || c.observacionTecnica,
-          fecha: c.fechaCita || "Reciente", ruta: "/salud",
+          titulo: "Indicaciones del Centro de Salud Integral",
+          detalle: c.observacionPaciente || c.indicacionesSeguimiento,
+          fecha: fechaCitaVisual || "Reciente", ruta: "/salud",
         });
       }
     });
@@ -131,7 +133,7 @@ export function useNotificacionesPortal(uid, enabled = true) {
         lista.push({
           id: `tramite-${t.id}-${t.estado}`, tipo: "Aviso", urgente: normalizarTexto(t.estado) === "resuelta",
           titulo: `Trámite ${t.estado}: ${t.area || "Comunidad"}`,
-          detalle: t.observacionTecnica || t.descripcion || "Tu solicitud tuvo una actualización.",
+          detalle: t.observacionPaciente || t.indicacionesSeguimiento || t.descripcion || "Tu solicitud tuvo una actualización.",
           fecha: "Trámites", ruta: `/tramites/${t.id}`,
         });
       }

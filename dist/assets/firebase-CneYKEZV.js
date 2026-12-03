@@ -1,8 +1,4 @@
-<<<<<<<< Updated upstream:dist/assets/firebase-BiR09i8e.js
-import"./firebase-auth-DAH9HWDh.js";import{r}from"./firebase-shared-Dyc5J7_U.js";import"./firebase-firestore-DFxtKd5f.js";var e="firebase",i="9.23.0";/**
-========
-import"./firebase-auth-CwZfCpis.js";import{r}from"./firebase-shared-Dyc5J7_U.js";import"./firebase-firestore-DFxtKd5f.js";var e="firebase",i="9.23.0";/**
->>>>>>>> Stashed changes:dist/assets/firebase-xMlt_O4x.js
+import"./firebase-auth-B4JbkkKW.js";import{r}from"./firebase-shared-Dyc5J7_U.js";import"./firebase-firestore-CN-ciNhT.js";var e="firebase",i="9.23.0";/**
  * @license
  * Copyright 2020 Google LLC
  *

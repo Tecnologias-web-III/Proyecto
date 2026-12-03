@@ -9,12 +9,15 @@ import ConfirmDialog from "../../shared/components/ConfirmDialog";
 
 const AREAS_POR_ROL = {
   admin_municipal: "Infraestructura",
-  admin_salud: "Nutrición",
+  admin_salud: "Medicina General, Nutrición y Farmacia",
   admin_farmacia: "Farmacia",
 };
 
 export function ProfilePage() {
-  const { user, userData, rol, esAdmin, nombreEnte, refreshUserData, deleteAccount } = useAuth();
+  const {
+    user, userData, rol, esAdmin, esDirectorEnte, esColaboradorEnte, esFarmaceutico, esMedico, nombreEnte,
+    refreshUserData, deleteAccount,
+  } = useAuth();
   const navigate = useNavigate();
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -130,6 +133,16 @@ export function ProfilePage() {
     }
   };
 
+  const cargoInstitucional = rol === "admin_salud"
+    ? esFarmaceutico
+      ? "Farmacéutico"
+      : esMedico
+        ? userData?.cargoArea || "Personal médico"
+        : "Director del Centro de Salud Integral"
+    : esColaboradorEnte
+      ? "Colaborador Encargado"
+      : "Administrador Principal";
+
   return (
     <div className="page-container profile-page">
       <div className="page-header">
@@ -156,10 +169,19 @@ export function ProfilePage() {
           )}
           <div>
             <h3>{nombre || "Usuario"}</h3>
-            <p className="text-muted">{user?.email}</p>
-            <span className="badge-role">{nombreEnte}</span>
+            <p className="text-muted">{userData?.correo || user?.email}</p>
+            <span className="badge-role">
+              {esAdmin ? `${cargoInstitucional} · ${nombreEnte}` : nombreEnte}
+            </span>
             {esAdmin && (
-              <p className="text-muted">Área a cargo: {AREAS_POR_ROL[rol] || "Área institucional"}</p>
+              <>
+                <p className="text-muted">Cargo: {cargoInstitucional}</p>
+                <p className="text-muted">
+                  Área a cargo: {esColaboradorEnte
+                    ? userData?.cargoArea || (esFarmaceutico ? "Farmacia" : "Medicina General / Nutrición")
+                    : AREAS_POR_ROL[rol] || "Área institucional"}
+                </p>
+              </>
             )}
           </div>
         </div>

@@ -156,20 +156,30 @@ const CONFIGURACION_ESTADISTICAS = {
     colecciones: ["tramites_comunidad", "reportes_infraestructura"],
   },
   admin_salud: {
-    area: "Nutrición",
-    colecciones: ["tramites_comunidad", "citas_nutricionales"],
-  },
-  admin_farmacia: {
-    area: "Farmacia",
-    colecciones: ["tramites_comunidad", "medicamentos_usuario"],
+    area: "Medicina General, Nutrición y Farmacia",
+    colecciones: ["citas_nutricionales", "medicamentos_usuario", "solicitudes_reposicion"],
   },
 };
 
 const DESCRIPCIONES_ENTE = {
   admin_municipal: "Supervisa reportes de infraestructura y trámites comunitarios.",
-  admin_salud: "Da seguimiento a citas, nutrición y trámites comunitarios.",
-  admin_farmacia: "Administra la supervisión farmacéutica y los trámites comunitarios.",
+  admin_salud: "Administra citas médicas, atención clínica y servicios farmacéuticos.",
 };
+
+function perteneceAColaboradorSalud(registro, user, correoUsuario) {
+  const asignadoUid = registro.asignadoAUid || "";
+  const asignadoCorreo = normalizarTexto(registro.asignadoACorreo);
+  return asignadoUid === user.uid || (Boolean(correoUsuario) && asignadoCorreo === correoUsuario);
+}
+
+function esTramiteMunicipal(registro) {
+  const valores = [registro.area, registro.categoria].map(normalizarTexto);
+  return valores.some((valor) =>
+    ["infraestructura", "obras", "vialidad", "municipal", "municipalidad"].some((termino) =>
+      valor.includes(termino),
+    ),
+  );
+}
 
 function grupoEstado(registro) {
   const estado = normalizarTexto(registro.estado ?? registro.status ?? registro.estatus ?? "pendiente");
@@ -262,6 +272,7 @@ function GraficaBarras({ titulo, items, leyenda }) {
 
 function EstadisticasDashboard({
   esAdmin,
+  esColaboradorEnte,
   datosEnte,
   errorDatosEnte,
   cargandoDatosEnte,
@@ -272,7 +283,9 @@ function EstadisticasDashboard({
   tramitesActivos,
   errores,
 }) {
-  const nombre = esAdmin ? "Estadísticas del Ente" : "Estadísticas del Sistema";
+  const nombre = esAdmin
+    ? esColaboradorEnte ? "Mis expedientes asignados" : "Estadísticas del Ente"
+    : "Estadísticas del Sistema";
   const registrosEnte = Object.values(datosEnte?.colecciones || {}).flat();
   const registrosGenerales = Object.values(datosGenerales).flatMap((item) => item || []);
   const cargandoGeneral = Object.keys(datosIniciales).some((clave) =>
@@ -346,7 +359,11 @@ function EstadisticasDashboard({
     <section className="dashboard-section dashboard-statistics" aria-labelledby="statistics-heading">
       <div className="section-heading">
         <h2 id="statistics-heading">{nombre}</h2>
-        <p>{esAdmin ? "Casos asignados al área institucional." : "Actividad registrada en los servicios disponibles."}</p>
+        <p>{esAdmin
+          ? esColaboradorEnte
+            ? "Casos asignados a tu cuenta institucional."
+            : "Casos asignados al área institucional."
+          : "Actividad registrada en los servicios disponibles."}</p>
       </div>
       {cargando ? (
         <p className="dashboard-statistics-message" role="status">Cargando estadísticas en tiempo real...</p>
@@ -371,7 +388,9 @@ const datosIniciales = {
 };
 
 export function DashboardPage() {
-  const { user, userData, esAdmin, nombreEnte, rol } = useAuth();
+  const {
+    user, userData, esAdmin, esDirectorEnte, esColaboradorEnte, esFarmaceutico, esMedico, nombreEnte, rol,
+  } = useAuth();
   const [datos, setDatos] = useState(datosIniciales);
   const [errores, setErrores] = useState({});
   const [datosEstadisticasEnte, setDatosEstadisticasEnte] = useState(null);
@@ -426,23 +445,115 @@ export function DashboardPage() {
       return undefined;
     }
 
+    const coleccionesVisibles = rol === "admin_salud"
+      ? esFarmaceutico
+        ? ["medicamentos_usuario", "solicitudes_reposicion"]
+        : esMedico
+          ? ["citas_nutricionales"]
+          : esDirectorEnte
+            ? configuracion.colecciones
+            : []
+      : configuracion.colecciones;
+    const correoUsuario = normalizarTexto(userData?.correo || user.email);
+
     setDatosEstadisticasEnte({ colecciones: {}, cargando: true, error: false });
-    const suscripciones = configuracion.colecciones.map((nombreColeccion) => {
+    if (!coleccionesVisibles.length) {
+      setDatosEstadisticasEnte({ colecciones: {}, cargando: false, error: false });
+      return undefined;
+    }
+    const suscripciones = [];
+    const resultadosPorConsulta = new Map();
+    const consultasIniciadas = new Set();
+    const filtrosPorColeccion = (nombreColeccion) => {
+      if (esColaboradorEnte && rol === "admin_municipal") {
+        return [
+          { campo: "asignadoAUid", valor: user.uid },
+          ...(correoUsuario ? [{ campo: "asignadoACorreo", valor: correoUsuario }] : []),
+        ];
+      }
+      if (rol === "admin_salud" && esMedico && nombreColeccion === "citas_nutricionales") {
+        return [
+          { campo: "asignadoAUid", valor: user.uid },
+          ...(correoUsuario ? [{ campo: "asignadoACorreo", valor: correoUsuario }] : []),
+        ];
+      }
+      if (rol === "admin_salud" && esFarmaceutico) {
+        if (nombreColeccion === "medicamentos_usuario") {
+          return [
+            { campo: "asignadoAUid", valor: user.uid },
+            { campo: "asignadoAUid", valor: "" },
+            ...(correoUsuario ? [{ campo: "asignadoACorreo", valor: correoUsuario }] : []),
+          ];
+        }
+        return [
+          { campo: "asignadoAUid", valor: user.uid },
+          { campo: "asignadoAUid", valor: "" },
+          ...(correoUsuario ? [{ campo: "asignadoACorreo", valor: correoUsuario }] : []),
+        ];
+      }
+      if (rol === "admin_salud" && esDirectorEnte && nombreColeccion === "medicamentos_usuario") {
+        return [{ campo: "origen", valor: "institucional" }];
+      }
+      return [];
+    };
+
+    coleccionesVisibles.forEach((nombreColeccion) => {
       const referencia = collection(db, nombreColeccion);
-      const fuente = nombreColeccion === "tramites_comunidad"
-        ? query(referencia, where("area", "==", configuracion.area))
-        : referencia;
-      return onSnapshot(
+      const filtros = filtrosPorColeccion(nombreColeccion).filter(
+        (filtro) => filtro.valor !== undefined && filtro.valor !== null,
+      );
+      const fuentes = filtros.length
+        ? filtros.map((filtro) => query(referencia, where(filtro.campo, "==", filtro.valor)))
+        : [referencia];
+      fuentes.forEach((fuente, indice) => {
+        const clave = `${nombreColeccion}:${indice}`;
+        suscripciones.push(onSnapshot(
         fuente,
         (snapshot) => {
+          resultadosPorConsulta.set(clave, snapshot.docs.map((documento) => ({
+            ...documento.data(),
+            id: documento.id,
+          })));
+          consultasIniciadas.add(clave);
+          const registros = new Map();
+          [...resultadosPorConsulta.entries()]
+            .filter(([claveConsulta]) => claveConsulta.startsWith(`${nombreColeccion}:`))
+            .forEach(([, lista]) => lista.forEach((registro) => registros.set(registro.id, registro)));
+          const registrosVisibles = [...registros.values()].filter((registro) => {
+            if (nombreColeccion === "tramites_comunidad") {
+              return rol === "admin_municipal"
+                && esTramiteMunicipal(registro)
+                && (!esColaboradorEnte
+                  || registro.asignadoAUid === user.uid
+                  || (correoUsuario && normalizarTexto(registro.asignadoACorreo) === correoUsuario));
+            }
+            if (rol === "admin_salud" && esColaboradorEnte) {
+              if (!perteneceAColaboradorSalud(registro, user, correoUsuario)) {
+                return esFarmaceutico && !registro.asignadoAUid
+                  && !registro.asignadoACorreo
+                  && ((nombreColeccion === "solicitudes_reposicion" && registro.estado === "Pendiente")
+                    || (nombreColeccion === "medicamentos_usuario"
+                      && normalizarTexto(registro.asignadoAArea) === "farmacia"));
+              }
+              if (esMedico && nombreColeccion === "citas_nutricionales") {
+                return ["Confirmada", "Finalizada"].includes(registro.estado);
+              }
+            }
+            return true;
+          });
           setDatosEstadisticasEnte((actual) => {
             const colecciones = {
               ...(actual?.colecciones || {}),
-              [nombreColeccion]: snapshot.docs.map((documento) => documento.data()),
+              [nombreColeccion]: registrosVisibles,
             };
             return {
               colecciones,
-              cargando: Object.keys(colecciones).length < configuracion.colecciones.length,
+              cargando: consultasIniciadas.size < coleccionesVisibles.reduce((total, nombre) => {
+                const cantidadFiltros = filtrosPorColeccion(nombre).filter(
+                  (filtro) => filtro.valor !== undefined && filtro.valor !== null,
+                ).length;
+                return total + Math.max(1, cantidadFiltros);
+              }, 0),
               error: actual?.error || false,
             };
           });
@@ -455,11 +566,12 @@ export function DashboardPage() {
             error: true,
           }));
         },
-      );
+        ));
+      });
     });
 
     return () => suscripciones.forEach((cancelar) => cancelar());
-  }, [user, esAdmin, rol]);
+  }, [user, userData, esAdmin, esColaboradorEnte, esFarmaceutico, esMedico, rol]);
 
   const reportes = datos.reportes || [];
   const reportesActivos = reportes.filter(registroActivo);
@@ -574,15 +686,36 @@ export function DashboardPage() {
     },
   ];
 
+  const cargoInstitucional = rol === "admin_salud"
+    ? esFarmaceutico
+      ? "Farmacéutico"
+      : esMedico
+        ? userData?.cargoArea || "Personal médico"
+        : "Director del Centro de Salud Integral"
+    : esColaboradorEnte
+      ? "Colaborador Encargado"
+      : "Administrador Principal";
+  const descripcionEnte = rol === "admin_salud"
+    ? esFarmaceutico
+      ? "Supervisa reposiciones, alertas de stock crítico y botiquín farmacéutico asignado."
+      : esMedico
+        ? "Atiende consultas médicas y nutricionales, control antropométrico y prescripciones asignadas."
+        : DESCRIPCIONES_ENTE.admin_salud
+    : DESCRIPCIONES_ENTE[rol];
+
   return (
     <div className="page-container dashboard-page">
       {esAdmin ? (
         <>
           <header className="dashboard-admin-hero">
             <div>
-              <span className="eyebrow">{nombreEnte}</span>
+              <span className="eyebrow">
+                {esColaboradorEnte
+                  ? `${cargoInstitucional} · ${nombreEnte} · ${userData?.cargoArea || "Área institucional"}`
+                  : `${cargoInstitucional} · ${nombreEnte}`}
+              </span>
               <h1>Gestión Institucional</h1>
-              <p>{DESCRIPCIONES_ENTE[rol]}</p>
+              <p>{descripcionEnte}</p>
             </div>
             <Link to="/admin" className="btn-primary">
               Ir a Gestión Institucional
@@ -590,6 +723,7 @@ export function DashboardPage() {
           </header>
           <EstadisticasDashboard
             esAdmin
+            esColaboradorEnte={esColaboradorEnte}
             datosEnte={datosEstadisticasEnte}
             errorDatosEnte={Boolean(datosEstadisticasEnte?.error)}
             cargandoDatosEnte={!datosEstadisticasEnte || datosEstadisticasEnte.cargando}

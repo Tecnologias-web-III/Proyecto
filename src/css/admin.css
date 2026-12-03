@@ -3,6 +3,175 @@
   gap: 1.25rem;
 }
 
+.admin-agenda-slot-edit {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.admin-agenda-slot-edit label {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 12rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.admin-agenda-slot-edit input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #114b72;
+}
+
+.admin-agenda-slot-actions {
+  flex-wrap: wrap;
+}
+
+.admin-pending-appointments,
+.admin-clinical-appointments {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.admin-appointment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.admin-appointment-card > div {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.admin-appointment-card strong {
+  color: #114b72;
+}
+
+.admin-appointment-card span,
+.admin-appointment-card p {
+  overflow-wrap: anywhere;
+  color: #114b72;
+  font-size: 0.88rem;
+}
+
+.admin-appointment-card p {
+  margin: 0.2rem 0 0;
+}
+
+.admin-appointment-card.is-readonly {
+  align-items: flex-start;
+}
+
+.admin-appointment-request,
+.admin-clinical-allergies {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #eef3f7;
+}
+
+.admin-appointment-request h3,
+.admin-clinical-allergies h3 {
+  margin: 0 0 0.25rem;
+  color: #114b72;
+}
+
+.admin-appointment-request p,
+.admin-clinical-allergies p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #114b72;
+}
+
+.admin-clinical-form {
+  min-width: 0;
+}
+
+.admin-clinical-imc {
+  margin: 0;
+  color: #137a6b;
+  font-weight: 700;
+}
+
+.admin-clinical-measurements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.admin-clinical-prescription {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.admin-clinical-prescription legend {
+  padding: 0 0.35rem;
+  color: #114b72;
+  font-weight: 700;
+}
+
+.admin-clinical-prescription label {
+  min-width: 0;
+}
+
+.admin-clinical-prescription textarea {
+  grid-column: 1 / -1;
+}
+
+.admin-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 680px) {
+  .admin-appointment-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-clinical-measurements,
+  .admin-clinical-prescription {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-clinical-prescription textarea {
+    grid-column: auto;
+  }
+
+  .admin-modal-actions {
+    justify-content: stretch;
+  }
+
+  .admin-modal-actions .admin-action-button {
+    flex: 1 1 100%;
+  }
+}
+
 .admin-hero {
   display: flex;
   align-items: flex-end;
@@ -583,7 +752,7 @@
 
 .admin-control-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(145px, 220px) auto;
+  grid-template-columns: minmax(180px, 1fr) minmax(130px, 190px) minmax(140px, 200px) auto;
   align-items: end;
   gap: 0.75rem;
   margin-bottom: 0.9rem;
@@ -630,6 +799,7 @@
 }
 
 .admin-priority-filter select,
+.admin-assignment-filter select,
 .admin-audit-filters input,
 .admin-audit-filters select {
   width: 100%;
@@ -893,6 +1063,34 @@
   gap: 0.75rem;
 }
 
+.admin-appointment-assignment {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-appointment-assignment label {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+  color: #114b72;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.admin-appointment-assignment input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #114b72;
+  font: inherit;
+}
+
 .admin-file-selected {
   color: #516475;
   font-size: 0.8rem;
@@ -1031,7 +1229,7 @@
 }
 
 .admin-control-row {
-  grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
+  grid-template-columns: minmax(180px, 1fr) minmax(130px, 190px) minmax(140px, 200px) auto;
 }
 
 .admin-filters input,
@@ -1076,6 +1274,576 @@
 
 .admin-audit-heading p {
   color: var(--text-muted);
+}
+
+.admin-health-panel,
+.admin-pharmacy-panel {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+  background: #ffffff;
+}
+
+.admin-health-section {
+  display: grid;
+  min-width: 0;
+  gap: 0.9rem;
+  padding-top: 1rem;
+  border-top: 1px solid #137a6b;
+}
+
+.admin-health-section h3,
+.admin-health-section h4 {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-specialist-form,
+.admin-prescription-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+}
+
+.admin-agenda-cards,
+.admin-prescription-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  min-width: 0;
+}
+
+.admin-agenda-card,
+.admin-prescription-issued {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.admin-agenda-card h4,
+.admin-prescription-issued h3 {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-agenda-form,
+.admin-prescription-fields {
+  min-width: 0;
+}
+
+.admin-agenda-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-agenda-fields label,
+.admin-agenda-form > label,
+.admin-prescription-fields > label {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+  color: #114b72;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.admin-agenda-fields input,
+.admin-agenda-fields select,
+.admin-agenda-form > label select,
+.admin-prescription-fields input,
+.admin-prescription-fields select,
+.admin-prescription-fields textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #114b72;
+  font: inherit;
+}
+
+.admin-time-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.admin-time-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.45rem 0.9rem;
+  color: #114b72;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.admin-time-pill input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.admin-time-pill.is-selected {
+  border-color: #114b72;
+  color: #ffffff;
+  background: #114b72;
+}
+
+.admin-time-pill:focus-within {
+  outline: 2px solid #137a6b;
+  outline-offset: 2px;
+}
+
+.admin-agenda-slots {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.admin-agenda-slot {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #137a6b;
+  border-radius: 8px;
+  background: #eef3f7;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-agenda-slot-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.admin-prescription-fields {
+  align-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-prescription-fields > label,
+.admin-prescription-fields > .admin-clinical-alert,
+.admin-prescription-fields > button {
+  grid-column: 1 / -1;
+}
+
+.admin-prescription-issued {
+  max-height: 48rem;
+  overflow-y: auto;
+}
+
+.admin-clinical-alert {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid #137a6b;
+  border-left: 4px solid #137a6b;
+  border-radius: 8px;
+  background: #eef3f7;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-character-count {
+  display: block;
+  margin-top: 0.25rem;
+  color: #114b72;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+.admin-character-count.is-warning {
+  color: #137a6b;
+  font-weight: 800;
+}
+
+.admin-provider-list,
+.admin-pharmacy-list {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.admin-provider-card,
+.admin-pharmacy-entry {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border: 1px solid #114b72;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.admin-provider-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.admin-provider-card > div:first-child,
+.admin-pharmacy-entry {
+  overflow-wrap: anywhere;
+}
+
+.admin-provider-card span,
+.admin-pharmacy-entry span {
+  display: block;
+  color: #114b72;
+  font-size: 0.84rem;
+}
+
+.admin-provider-card .admin-state {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
+.admin-directory-search {
+  width: min(100%, 34rem);
+}
+
+.admin-directory-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #114b72;
+  font: inherit;
+}
+
+.admin-provider-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  padding: 0.65rem 0.8rem;
+  border-color: #cbd5e1;
+  border-radius: 10px;
+}
+
+.admin-provider-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.admin-provider-card-main strong,
+.admin-account-card-main strong {
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-provider-card-main > span,
+.admin-account-card-main > span {
+  color: #516475;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-provider-card-meta,
+.admin-account-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  min-width: 0;
+}
+
+.admin-provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.admin-provider-actions .admin-action-button {
+  min-height: 34px;
+  padding: 0.35rem 0.65rem;
+}
+
+.admin-account-cards {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.admin-account-card {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.admin-account-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.admin-account-card-meta > span:first-child {
+  color: #114b72;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-empty-state {
+  display: grid;
+  min-height: 5rem;
+  place-items: center;
+  padding: 1rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.admin-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  min-width: 0;
+  margin-top: 0.85rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid #e2e8f0;
+  color: #114b72;
+  font-size: 0.84rem;
+}
+
+.admin-pagination > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.admin-pagination .admin-action-button {
+  min-height: 36px;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+}
+
+.admin-pagination-count {
+  color: #516475;
+}
+
+.admin-page {
+  width: min(100%, 1200px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.admin-card,
+.admin-health-section,
+.admin-audit-controls,
+.admin-audit-history {
+  border-radius: 12px;
+}
+
+.admin-hero {
+  border-radius: 14px;
+}
+
+.admin-metric {
+  border-radius: 12px;
+}
+
+.admin-action-button,
+.admin-clear-button,
+.admin-tab,
+.admin-queue-tab {
+  min-height: 40px;
+}
+
+.admin-specialist-more {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 560px) {
+  .admin-provider-card-main,
+  .admin-account-card-main {
+    display: grid;
+  }
+
+  .admin-pagination {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-pagination > div {
+    justify-content: space-between;
+  }
+}
+
+.admin-agenda-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 0.75rem;
+}
+
+.admin-agenda-card h4,
+.admin-agenda-card h5 {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-agenda-entry {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem;
+  border-left: 3px solid #137a6b;
+  background: #eef3f7;
+  overflow-wrap: anywhere;
+}
+
+.admin-dynamic-agenda-filters {
+  max-width: 620px;
+  margin-bottom: 1rem;
+}
+
+.admin-dynamic-agenda-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-dynamic-agenda-entry {
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid #d8e2ea;
+  border-left: 3px solid #137a6b;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #114b72;
+}
+
+.admin-agenda-unassigned {
+  display: grid;
+  gap: 0.55rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #137a6b;
+}
+
+.admin-agenda-unassigned h4 {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-slot-badge {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.15rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 999px;
+  color: #114b72;
+  background: #eef3f7;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-time-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  padding: 0.75rem;
+  border: 1px solid #137a6b;
+  border-radius: 8px;
+}
+
+.admin-time-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #114b72;
+}
+
+.admin-agenda-date {
+  display: grid;
+  max-width: 18rem;
+}
+
+.admin-agenda-date input {
+  min-height: 42px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #114b72;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.admin-clinical-record {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #137a6b;
+}
+
+.admin-clinical-record h3,
+.admin-clinical-record p {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-pharmacy-entry a,
+.admin-pharmacy-entry button {
+  justify-self: start;
+}
+
+@media (max-width: 640px) {
+  .admin-provider-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-specialist-form,
+  .admin-prescription-fields,
+  .admin-agenda-cards,
+  .admin-prescription-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-prescription-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .admin-audit-filters {
@@ -1149,6 +1917,7 @@
 
 .admin-search-input,
 .admin-priority-filter select,
+.admin-assignment-filter select,
 .admin-audit-filters input,
 .admin-audit-filters select {
   border-radius: 8px;
@@ -1184,7 +1953,7 @@
   }
 
   .admin-control-row {
-    grid-template-columns: minmax(0, 1fr) minmax(140px, 0.55fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .admin-control-row .admin-clear-button {
@@ -1193,8 +1962,81 @@
   }
 }
 
+.admin-assignment-badge {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  margin-top: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid #cfe1e8;
+  border-radius: 999px;
+  color: #114b72;
+  background: #f1f7f8;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-assignment-badge.is-unassigned {
+  border-color: #d7e0e7;
+  color: #526576;
+  background: #f5f8fa;
+}
+
+.admin-account-list .admin-table-wrap {
+  max-width: 100%;
+  overflow: visible;
+}
+
+.admin-account-list .admin-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.admin-account-list .admin-table td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .admin-account-list .admin-table thead {
+    display: none;
+  }
+
+  .admin-account-list .admin-table,
+  .admin-account-list .admin-table tbody,
+  .admin-account-list .admin-table tr,
+  .admin-account-list .admin-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-account-list .admin-table tr {
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #d8e2e8;
+  }
+
+  .admin-account-list .admin-table td {
+    display: grid;
+    grid-template-columns: minmax(105px, 0.4fr) minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-account-list .admin-table td:nth-child(1)::before { content: "Nombre"; }
+  .admin-account-list .admin-table td:nth-child(2)::before { content: "Correo"; }
+  .admin-account-list .admin-table td:nth-child(3)::before { content: "Nivel"; }
+  .admin-account-list .admin-table td:nth-child(4)::before { content: "Área"; }
+  .admin-account-list .admin-table td:nth-child(5)::before { content: "Estado"; }
+}
+
 @media (max-width: 640px) {
   .admin-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-control-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1851,7 +2693,7 @@
 
   .admin-print-table th:nth-child(2),
   .admin-print-table td:nth-child(2) {
-    width: 21%;
+    width: 18%;
   }
 
   .admin-print-table th:nth-child(3),
@@ -1861,17 +2703,17 @@
 
   .admin-print-table th:nth-child(4),
   .admin-print-table td:nth-child(4) {
-    width: 15%;
+    width: 20%;
   }
 
   .admin-print-table th:nth-child(5),
   .admin-print-table td:nth-child(5) {
-    width: 14%;
+    width: 13%;
   }
 
   .admin-print-table th:nth-child(6),
   .admin-print-table td:nth-child(6) {
-    width: 20%;
+    width: 19%;
   }
 
   .admin-print-table tr {
@@ -2371,6 +3213,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .admin-case-modal .admin-appointment-assignment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .admin-case-table-wrap,
   .admin-audit-table-wrap {
     overflow: hidden;
@@ -2453,4 +3299,534 @@
     border-bottom: 0;
   }
 
+}
+
+.admin-pharmacy-stack {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  gap: 1.25rem;
+}
+
+.admin-assigned-readonly,
+.admin-imc-preview {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #b7e1d6;
+  border-left: 4px solid #137a6b;
+  border-radius: 8px;
+  background: #eef3f7;
+  overflow-wrap: anywhere;
+}
+
+.admin-assigned-readonly span,
+.admin-imc-preview span {
+  color: #516475;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.admin-assigned-readonly strong,
+.admin-imc-preview strong {
+  color: #114b72;
+  font-size: 0.9rem;
+}
+
+.admin-responsible {
+  display: grid;
+  min-width: 0;
+  gap: 0.16rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.admin-responsible strong {
+  color: #114b72;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admin-responsible span {
+  color: #516475;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-responsible .admin-responsible-role {
+  color: #137a6b;
+  font-weight: 700;
+}
+
+.admin-responsible small {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  color: #137a6b;
+  background: #e3f3ef;
+  font-size: 0.68rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .admin-responsible {
+    display: grid !important;
+    min-width: 0;
+    gap: 2px;
+    color: #111827 !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .admin-responsible strong,
+  .admin-responsible span,
+  .admin-responsible small {
+    max-width: 100%;
+    color: #111827 !important;
+    background: transparent !important;
+    font-size: 8pt;
+    font-weight: 400;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
+  .admin-responsible strong {
+    font-weight: 700;
+  }
+}
+
+.admin-priority.is-normal {
+  border-color: #cbd5e1;
+  background: #eef3f7;
+  color: #114b72;
+}
+
+.admin-priority.is-alta {
+  border-color: #114b72;
+  background: #114b72;
+  color: #ffffff;
+}
+
+.admin-priority.is-media {
+  border-color: #137a6b;
+  background: #137a6b;
+  color: #ffffff;
+}
+
+.admin-appointment-filters {
+  align-items: flex-end;
+}
+
+.admin-appointment-filters label {
+  min-width: min(100%, 12rem);
+}
+
+.admin-case-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-appointment-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  background: linear-gradient(90deg, #137a6b 0%, #137a6b var(--step-progress), #cbd5e1 var(--step-progress), #cbd5e1 100%);
+  background-repeat: no-repeat;
+  background-position: center 0.9rem;
+  background-size: calc(100% - 3.2rem) 2px;
+}
+
+.admin-appointment-stepper li {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: #114b72;
+  text-align: center;
+}
+
+.admin-appointment-stepper li > span {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: #eef3f7;
+  color: #114b72;
+  font-weight: 700;
+}
+
+.admin-appointment-stepper li > strong {
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-appointment-stepper li.is-active > span,
+.admin-appointment-stepper li.is-complete > span {
+  border-color: #137a6b;
+  background: #137a6b;
+  color: #ffffff;
+}
+
+.admin-appointment-history {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.admin-appointment-history li {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-appointment-history li > span {
+  color: #114b72;
+  font-size: 0.82rem;
+}
+
+.admin-appointment-history p {
+  margin: 0;
+}
+
+.admin-dynamic-agenda-grid {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.admin-agenda-doctor {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.admin-agenda-doctor h4 {
+  margin: 0;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-agenda-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.admin-agenda-slot {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 5rem;
+  padding: 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.admin-agenda-slot.is-free {
+  border-color: #137a6b;
+  background: #eef3f7;
+}
+
+.admin-agenda-slot.is-busy {
+  border-color: #114b72;
+  background: #ffffff;
+}
+
+.admin-agenda-slot > strong {
+  color: #114b72;
+}
+
+.admin-agenda-slot > span {
+  color: #114b72;
+  font-size: 0.78rem;
+}
+
+.admin-agenda-slot .admin-agenda-slot-status {
+  color: #137a6b;
+  font-weight: 700;
+}
+
+.admin-agenda-slot.is-busy .admin-agenda-slot-status {
+  color: #114b72;
+}
+
+.admin-account-card-meta {
+  align-items: center;
+}
+
+.admin-account-card-meta .admin-action-button {
+  min-height: 32px;
+  padding: 0.3rem 0.65rem;
+}
+
+@media (max-width: 640px) {
+  .admin-appointment-stepper {
+    gap: 0.15rem;
+  }
+
+  .admin-appointment-stepper li > strong {
+    font-size: 0.66rem;
+  }
+
+  .admin-agenda-slot-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  }
+}
+
+.admin-card,
+.admin-hero,
+.admin-metric,
+.admin-modal {
+  border-radius: 12px;
+}
+
+.admin-tab-content,
+.admin-personal-agenda,
+.admin-clinical-workflow,
+.admin-clinical-section,
+.admin-evidence-preview {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.admin-subtab {
+  min-height: 38px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-subtab.is-active {
+  border-color: #114b72;
+  color: #ffffff;
+  background: #114b72;
+}
+
+.admin-accounts {
+  gap: 1.25rem;
+}
+
+.admin-account-form {
+  max-width: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+}
+
+.admin-health-section {
+  border-top: 1px solid #e2e8f0;
+  border-radius: 0;
+}
+
+.admin-agenda-slot-appointment {
+  display: block;
+  padding-top: 0.2rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.admin-state.is-attended,
+.admin-state.is-confirmed {
+  border: 1px solid #cbd5e1;
+  color: #114b72;
+  background: #eef3f7;
+}
+
+.admin-state.is-review {
+  border: 1px solid #b7e1d6;
+  color: #137a6b;
+  background: #eef3f7;
+}
+
+.admin-state.is-rejected {
+  border: 1px solid #cbd5e1;
+  color: #114b72;
+  background: #ffffff;
+}
+
+.admin-modal.admin-clinical-modal {
+  width: min(100%, 980px);
+}
+
+.admin-clinical-workflow {
+  gap: 1.25rem;
+}
+
+.admin-clinical-section {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(0.9rem, 2vw, 1.2rem);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.admin-clinical-section > .admin-section-heading {
+  margin-bottom: 0;
+}
+
+.admin-clinical-section .admin-section-heading h3 {
+  margin: 0 0 0.25rem;
+  color: #114b72;
+  font-size: 1.05rem;
+}
+
+.admin-clinical-section .admin-section-heading p {
+  margin: 0;
+  color: #114b72;
+  font-size: 0.84rem;
+}
+
+.admin-clinical-patient-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.admin-clinical-patient-summary > div {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #eef3f7;
+}
+
+.admin-clinical-patient-summary .is-wide {
+  grid-column: 1 / -1;
+}
+
+.admin-clinical-patient-summary dt {
+  color: #114b72;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.admin-clinical-patient-summary dd {
+  margin: 0.2rem 0 0;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-allergies.is-warning {
+  border-left: 4px solid #137a6b;
+}
+
+.admin-clinical-allergies h4 {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-clinical-measurements {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-clinical-measurements output {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  color: #137a6b;
+  background: #eef3f7;
+  font-weight: 700;
+}
+
+.admin-clinical-prescription {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 0.75rem;
+  border-radius: 12px;
+}
+
+.admin-clinical-prescription textarea {
+  grid-column: auto;
+}
+
+.admin-evidence-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #eef3f7;
+}
+
+.admin-evidence-preview img {
+  display: block;
+  width: min(100%, 280px);
+  max-height: 220px;
+  object-fit: contain;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.admin-evidence-upload input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  color: #114b72;
+  font: inherit;
+}
+
+.admin-health-section h3 {
+  padding-top: 0.35rem;
+}
+
+@media (max-width: 680px) {
+  .admin-clinical-measurements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-clinical-measurements {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-clinical-patient-summary .is-wide {
+    grid-column: auto;
+  }
+
+  .admin-subtabs,
+  .admin-subtab {
+    width: 100%;
+  }
 }

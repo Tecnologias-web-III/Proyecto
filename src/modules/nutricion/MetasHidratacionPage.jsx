@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import NutricionNav from "./NutricionNav";
 import {
   DIAS_SEMANA, HABITOS_BASE, calcularMetaHidratacion, fechaHoyCR,
-  guardarMetaHidratacion, numeroValido, observarCitas, observarMetasHidratacion,
+  guardarMetaHidratacion, observarAntropometria, observarMetasHidratacion,
 } from "./nutricionData";
 import "./nutricion.css";
 
@@ -19,7 +19,7 @@ export default function MetasHidratacionPage() {
   const { user } = useAuth();
   const [fecha, setFecha] = useState(fechaHoyCR);
   const [metas, setMetas] = useState([]);
-  const [citas, setCitas] = useState([]);
+  const [mediciones, setMediciones] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
 
@@ -38,25 +38,28 @@ export default function MetasHidratacionPage() {
       (lista) => { setMetas(lista); setCargando(false); setErrorCarga(false); },
       () => { setErrorCarga(true); setCargando(false); },
     );
-    const unsubCitas = observarCitas(user.uid, setCitas, () => {});
-    return () => { unsubMetas(); unsubCitas(); };
+    const unsubMediciones = observarAntropometria(user.uid, setMediciones, () => {});
+    return () => { unsubMetas(); unsubMediciones(); };
   }, [user?.uid]);
 
   const registroDia = useMemo(() => metas.find((m) => m.fecha === fecha), [metas, fecha]);
-  const ultimoPesoCita = useMemo(() => citas.find((c) => numeroValido(c.peso) !== null)?.peso, [citas]);
+  const ultimoPesoRegistrado = useMemo(
+    () => mediciones[0]?.peso ?? "",
+    [mediciones],
+  );
 
   useEffect(() => {
+    const pesoBase = ultimoPesoRegistrado;
     if (registroDia) {
-      setPesoInput(registroDia.peso != null ? String(registroDia.peso) : "");
+      setPesoInput(pesoBase !== "" ? String(pesoBase) : "");
       setVasos(Number(registroDia.vasosConsumidos) || 0);
       setHabitos(clonarHabitos(registroDia.habitos));
     } else {
-      const pesoBase = metas[0]?.peso ?? ultimoPesoCita ?? "";
       setPesoInput(pesoBase !== "" ? String(pesoBase) : "");
       setVasos(0);
       setHabitos(clonarHabitos(metas[0]?.habitos));
     }
-  }, [registroDia, metas, ultimoPesoCita]);
+  }, [registroDia, metas, ultimoPesoRegistrado]);
 
   const metaCalc = calcularMetaHidratacion(pesoInput);
   const vasosMeta = metaCalc?.vasosMeta || 8;
@@ -149,20 +152,12 @@ export default function MetasHidratacionPage() {
           </span>
         </div>
 
-        <form className="nutricion-grid" onSubmit={(e) => {
-          e.preventDefault();
-          if (!metaCalc) { setAviso({ error: true, texto: "Ingresa un peso válido entre 20 kg y 350 kg." }); return; }
-          persistir(pesoInput, vasos, habitos, "Meta diaria de hidratación guardada.");
-        }}>
-          <label className="nutricion-field">
-            Peso del paciente (kg)
-            <input type="number" min="20" max="350" step="0.1" placeholder="Ej: 68.5" value={pesoInput} onChange={(e) => setPesoInput(e.target.value)} />
-          </label>
-          <div className="nutricion-imc-box">
-            <span>Meta recomendada: <strong>{metaCalc ? `${metaCalc.litrosMeta} L (${metaCalc.vasosMeta} vasos de 250 ml)` : "Ingresa tu peso"}</strong></span>
-            <button type="submit" className="btn-secondary" disabled={guardando || !metaCalc}>Guardar peso</button>
-          </div>
-        </form>
+        <div className="nutricion-imc-box">
+          <span>
+            Peso registrado por el Centro de Salud: <strong>{metaCalc ? `${metaCalc.peso} kg` : "Sin medición clínica"}</strong>
+            {" · "}Meta recomendada: <strong>{metaCalc ? `${metaCalc.litrosMeta} L (${metaCalc.vasosMeta} vasos de 250 ml)` : "No disponible"}</strong>
+          </span>
+        </div>
 
         <div className="nutricion-progress-track" role="progressbar" aria-valuenow={avancePorcentaje} aria-valuemin={0} aria-valuemax={100}>
           <div className="nutricion-progress-fill" style={{ width: `${avancePorcentaje}%` }} />

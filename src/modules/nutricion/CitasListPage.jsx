@@ -1,28 +1,70 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarPlus, CircleX, ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { CalendarPlus, CircleX, ExternalLink, MapPin } from "lucide-react";
 import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
   ESTADOS_CITA, analizarCancelacion, cancelarCita, claseEstadoCita,
-  eliminarCita, formatearFechaCita, normalizarTexto, observarCitas, urlsMapa,
+  formatearFechaCita, normalizarTexto, observarAntropometria, observarCitas,
+  urlsMapa,
 } from "./nutricionData";
 import "./nutricion.css";
+
+const PASOS_CITA = ["Solicitud Pendiente", "Cita Confirmada", "Consulta Finalizada"];
+
+function StepperCita({ cita }) {
+  const estado = normalizarTexto(cita.estado);
+  const historial = Array.isArray(cita.historial) ? cita.historial : [];
+  const cancelada = ["cancelada", "expirada", "rechazada"].includes(estado);
+  const pasoActual = estado === "finalizada" || estado === "completada"
+    ? 3
+    : ["confirmada", "atendida por especialista"].includes(estado)
+      || (cancelada && historial.some((movimiento) => normalizarTexto(movimiento.estado) === "confirmada"))
+      ? 2
+      : 1;
+  return (
+    <ol
+      className={`nutricion-cita-stepper${cancelada ? " is-cancelled" : ""}`}
+      style={{ "--step-progress": `${((pasoActual - 1) / 2) * 100}%` }}
+      aria-label={`Progreso de la cita: ${cita.estado || "Pendiente"}`}
+    >
+      {PASOS_CITA.map((paso, indice) => {
+        const numero = indice + 1;
+        const completado = numero < pasoActual;
+        const activo = numero === pasoActual && !cancelada;
+        return (
+          <li className={`nutricion-cita-step${completado ? " is-complete" : ""}${activo ? " is-active" : ""}`} key={paso}>
+            <span className="nutricion-cita-step-number">{numero}</span>
+            <span>{paso}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function CitasListPage() {
   const { user } = useAuth();
   const basePath = useNutricionBasePath();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [citas, setCitas] = useState([]);
+  const [mediciones, setMediciones] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
   const [estadoFiltro, setEstadoFiltro] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [mapaId, setMapaId] = useState(null);
   const [aCancelar, setACancelar] = useState(null);
-  const [aEliminar, setAEliminar] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
+
+  useEffect(() => {
+    if (!location.state?.mensajeCita) return;
+    setAviso({ texto: location.state.mensajeCita });
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
     if (!user?.uid) return undefined;
@@ -34,6 +76,11 @@ export default function CitasListPage() {
     );
   }, [user?.uid]);
 
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    return observarAntropometria(user.uid, setMediciones, () => setErrorCarga(true));
+  }, [user?.uid]);
+
   const estadosDisponibles = useMemo(() => {
     const extras = citas.map((c) => c.estado).filter((e) => e && !ESTADOS_CITA.includes(e));
     return [...ESTADOS_CITA, ...new Set(extras)];
@@ -43,40 +90,32 @@ export default function CitasListPage() {
     const q = normalizarTexto(busqueda);
     return citas.filter((c) =>
       (!estadoFiltro || normalizarTexto(c.estado) === normalizarTexto(estadoFiltro)) &&
-      (!q || normalizarTexto([c.nombreEspecialista, c.especialista, c.clinica, c.motivo, c.nombrePaciente].join(" ")).includes(q)),
+      (!q || normalizarTexto([
+        c.doctorAsignadoNombre, c.doctorAsignado, c.tipoConsulta, c.clinica, c.motivo, c.nombrePaciente,
+      ].join(" ")).includes(q)),
     );
   }, [citas, estadoFiltro, busqueda]);
 
   const pendientes = citas.filter((c) => normalizarTexto(c.estado) === "pendiente").length;
-  const completadas = citas.filter((c) => ["completada", "resuelta", "cerrada"].includes(normalizarTexto(c.estado))).length;
-  const ultimoImc = citas.find((c) => c.imc !== null && c.imc !== undefined);
-  const infoCanc = aCancelar ? analizarCancelacion(aCancelar.fechaCita, aCancelar.horaCita) : null;
+  const completadas = citas.filter((c) => ["finalizada", "completada", "resuelta", "cerrada"].includes(normalizarTexto(c.estado))).length;
+  const ultimoImc = mediciones[0];
+  const fechaCancelacion = aCancelar?.fechaAsignada || aCancelar?.fechaCita || aCancelar?.fecha;
+  const horaCancelacion = aCancelar?.horaAsignada || aCancelar?.horaCita;
+  const infoCanc = aCancelar && horaCancelacion ? analizarCancelacion(fechaCancelacion, horaCancelacion) : null;
 
   async function confirmarCancelacion() {
     if (!aCancelar || ocupado) return;
     setOcupado(true);
     try {
-      const msg = infoCanc?.tardia ? "Cancelada con menos de 24 horas de anticipación." : "Cancelada por el ciudadano.";
-      await cancelarCita(aCancelar.id, msg);
+      const msg = infoCanc?.tardia
+        ? "Cancelada por el ciudadano con menos de 24 horas de anticipación."
+        : "Cancelada por el ciudadano.";
+      await cancelarCita(aCancelar.id, msg, user.uid);
       setAviso({ texto: infoCanc?.tardia ? "Cita cancelada (aviso de cancelación tardía registrado)." : "Cita cancelada." });
-    } catch {
-      setAviso({ error: true, texto: "No se pudo cancelar la cita." });
+    } catch (error) {
+      setAviso({ error: true, texto: error.message || "No se pudo cancelar la cita." });
     } finally {
       setACancelar(null);
-      setOcupado(false);
-    }
-  }
-
-  async function confirmarEliminacion() {
-    if (!aEliminar || ocupado) return;
-    setOcupado(true);
-    try {
-      await eliminarCita(aEliminar.id);
-      setAviso({ texto: "Cita eliminada." });
-    } catch {
-      setAviso({ error: true, texto: "No se pudo eliminar la cita." });
-    } finally {
-      setAEliminar(null);
       setOcupado(false);
     }
   }
@@ -86,7 +125,7 @@ export default function CitasListPage() {
       <header className="nutricion-header">
         <div>
           <h1>Citas y Progreso Nutricional</h1>
-          <p>Gestiona tus citas, calcula tu IMC automático, guarda fotografías y ubica tu clínica.</p>
+          <p>Consulta tus citas, su estado de atención y el historial clínico registrado por el Centro de Salud.</p>
         </div>
         <Link to={`${basePath}/nueva`} className="btn-primary">
           <CalendarPlus size={18} aria-hidden="true" /> Agendar cita
@@ -97,8 +136,35 @@ export default function CitasListPage() {
       <section className="nutricion-kpis" aria-label="Resumen nutricional">
         <article className="placeholder-card nutricion-kpi"><span>Total citas</span><strong>{cargando ? "…" : citas.length}</strong><small>Historial</small></article>
         <article className="placeholder-card nutricion-kpi"><span>Pendientes</span><strong>{cargando ? "…" : pendientes}</strong><small>Por atender</small></article>
-        <article className="placeholder-card nutricion-kpi"><span>Completadas</span><strong>{cargando ? "…" : completadas}</strong><small>Finalizadas</small></article>
+        <article className="placeholder-card nutricion-kpi"><span>Finalizadas</span><strong>{cargando ? "…" : completadas}</strong><small>Consultas cerradas</small></article>
         <article className="placeholder-card nutricion-kpi"><span>Último IMC</span><strong>{cargando ? "…" : (ultimoImc ? ultimoImc.imc : "—")}</strong><small>{ultimoImc?.categoriaImc || "Sin medición"}</small></article>
+      </section>
+
+      <section className="placeholder-card nutricion-section">
+        <div className="nutricion-card-head">
+          <h2>Historial antropométrico</h2>
+          <span className="text-muted">Solo lectura</span>
+        </div>
+        {!mediciones.length ? (
+          <div className="nutricion-empty">El Centro de Salud aún no registra mediciones.</div>
+        ) : (
+          <div className="nutricion-table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Fecha</th><th>Peso</th><th>Estatura</th><th>IMC</th><th>Especialista / ente</th></tr></thead>
+              <tbody>
+                {mediciones.map((registro) => (
+                  <tr key={registro.id}>
+                    <td data-label="Fecha">{formatearFechaCita(registro.fecha)}</td>
+                    <td data-label="Peso">{registro.peso} kg</td>
+                    <td data-label="Estatura">{registro.estaturaCm ?? Math.round(Number(registro.estatura) * 100)} cm</td>
+                    <td data-label="IMC">{registro.imc} · {registro.categoriaImc || "—"}</td>
+                    <td data-label="Especialista / ente">{registro.doctorAsignadoNombre || registro.doctorAsignado || registro.registradoPor || "Centro de Salud Integral"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {aviso && <div className={aviso.error ? "alert-error" : "alert-success"} role={aviso.error ? "alert" : "status"}>{aviso.texto}</div>}
@@ -130,31 +196,58 @@ export default function CitasListPage() {
           <div className="nutricion-citas-grid">
             {filtradas.map((cita) => {
               const norm = normalizarTexto(cita.estado);
-              const cerrada = ["cancelada", "completada", "resuelta", "cerrada"].includes(norm);
+              const cerrada = ["cancelada", "finalizada", "completada", "resuelta", "cerrada"].includes(norm);
+              const cancelable = ["pendiente", "confirmada"].includes(norm);
+              const pendiente = norm === "pendiente";
+              const fechaAtencion = cita.fechaAsignada || cita.fechaCita || cita.fecha;
+              const horaAtencion = cita.horaAsignada || cita.horaCita;
               const mapa = urlsMapa(cita.latitud, cita.longitud);
               const verMapa = mapaId === cita.id;
               return (
                 <article className="placeholder-card nutricion-cita-card" key={cita.id}>
                   <div className="nutricion-cita-top">
                     <div>
-                      <h3>{cita.nombreEspecialista || cita.especialista || "Especialista"}</h3>
-                      <small className="text-muted">{formatearFechaCita(cita.fechaCita, cita.horaCita)}</small>
+                      <h3>{pendiente
+                        ? "Pendiente de asignación"
+                        : cita.doctorAsignadoNombre || cita.doctorAsignado || "Especialista por asignar"}</h3>
+                      <small className="text-muted">{formatearFechaCita(fechaAtencion, horaAtencion)}</small>
                     </div>
-                    <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>{cita.estado || "Pendiente"}</span>
+                    <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>
+                      {pendiente ? "Pendiente de asignación" : cita.estado || "Pendiente"}
+                    </span>
                   </div>
+                  <StepperCita cita={cita} />
+                  <span className={`nutricion-priority is-${normalizarTexto(cita.prioridad || "Normal")}`}>
+                    Prioridad: {cita.prioridad || "Normal"}
+                  </span>
                   <div className="nutricion-cita-meta">
                     <p><strong>Paciente:</strong> {cita.nombrePaciente || "—"}</p>
+                    <p><strong>Tipo de consulta:</strong> {cita.tipoConsulta || cita.area || "Nutrición"}</p>
+                    {pendiente ? (
+                      <>
+                        <p><strong>Fecha deseada:</strong> {cita.fecha || cita.fechaCita || "—"}</p>
+                        <p><strong>Disponibilidad:</strong> Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p><strong>Fecha confirmada:</strong> {cita.fechaAsignada || cita.fechaCita || cita.fecha || "—"}</p>
+                        <p><strong>Hora exacta de atención:</strong> {cita.horaAsignada || cita.horaCita || "Pendiente"}</p>
+                        <p><strong>Especialista asignado:</strong> {cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente"}</p>
+                      </>
+                    )}
                     <p><strong>Motivo:</strong> {cita.motivo || cita.descripcion || "—"}</p>
                     {cita.clinica && <p><strong>Clínica:</strong> {cita.clinica}</p>}
-                    {cita.imc !== null && cita.imc !== undefined && (
-                      <p><strong>IMC:</strong> {cita.imc} ({cita.categoriaImc}) · {cita.peso} kg / {cita.estatura} m</p>
-                    )}
                   </div>
                   {(cita.fotoURL || cita.imagenUrl) && (
                     <img src={cita.fotoURL || cita.imagenUrl} alt={cita.tipoFoto || "Fotografía"} className="nutricion-thumb" />
                   )}
-                  {(cita.indicacionesSeguimiento || cita.observacionTecnica) && (
-                    <div className="nutricion-feedback"><strong>Centro de Salud:</strong> {cita.indicacionesSeguimiento || cita.observacionTecnica}</div>
+                  {(cita.mensajePaciente || cita.observacionPaciente || cita.indicacionesSeguimiento) && (
+                    <div className="nutricion-feedback"><strong>Mensaje del Centro de Salud:</strong> {cita.mensajePaciente || cita.observacionPaciente || cita.indicacionesSeguimiento}</div>
+                  )}
+                  {(cita.evidenciaClinicaUrl || cita.evidenciaInstitucionalUrl) && (
+                    <a className="nutricion-evidence-link" href={cita.evidenciaClinicaUrl || cita.evidenciaInstitucionalUrl} target="_blank" rel="noreferrer">
+                      Ver evidencia clínica
+                    </a>
                   )}
                   {verMapa && mapa.embed && (
                     <div>
@@ -163,20 +256,21 @@ export default function CitasListPage() {
                     </div>
                   )}
                   <div className="nutricion-actions">
-                    <Link to={`${basePath}/editar/${cita.id}`} className="nutricion-btn-sm"><Pencil size={14} aria-hidden="true" /> Editar</Link>
                     {mapa.embed && (
                       <button type="button" className="nutricion-btn-sm" onClick={() => setMapaId(verMapa ? null : cita.id)}>
                         <MapPin size={14} aria-hidden="true" /> {verMapa ? "Ocultar" : "Clínica"}
                       </button>
                     )}
-                    {!cerrada && (
+                    {cancelable && !cerrada && (
                       <button type="button" className="nutricion-btn-sm is-danger" disabled={ocupado} onClick={() => setACancelar(cita)}>
                         <CircleX size={14} aria-hidden="true" /> Cancelar
                       </button>
                     )}
-                    <button type="button" className="nutricion-btn-sm is-danger" disabled={ocupado} onClick={() => setAEliminar(cita)}>
-                      <Trash2 size={14} aria-hidden="true" /> Eliminar
-                    </button>
+                    {pendiente && (
+                      <Link to={`${basePath}/editar/${cita.id}`} className="nutricion-btn-sm">
+                        Editar solicitud
+                      </Link>
+                    )}
                   </div>
                 </article>
               );
@@ -190,15 +284,9 @@ export default function CitasListPage() {
         title={infoCanc?.tardia ? "Alerta de cancelación tardía (< 24 h)" : "Cancelar cita"}
         description={aCancelar ? (infoCanc?.tardia
           ? `Atención: ${infoCanc.texto} (menos de 24 h de anticipación). ¿Confirmas cancelarla?`
-          : `¿Deseas cancelar la cita del ${formatearFechaCita(aCancelar.fechaCita, aCancelar.horaCita)}?`) : undefined}
+          : `¿Deseas cancelar la cita del ${formatearFechaCita(fechaCancelacion, horaCancelacion)}?`) : undefined}
         confirmLabel={ocupado ? "Cancelando…" : "Confirmar"} cancelLabel="Mantener cita"
         onConfirm={confirmarCancelacion} onCancel={() => { if (!ocupado) setACancelar(null); }}
-      />
-      <ConfirmDialog
-        open={Boolean(aEliminar)} danger confirmDisabled={ocupado} title="Eliminar cita"
-        description={aEliminar ? `Se eliminará la cita del ${formatearFechaCita(aEliminar.fechaCita, aEliminar.horaCita)}.` : undefined}
-        confirmLabel={ocupado ? "Eliminando…" : "Eliminar"} cancelLabel="Conservar"
-        onConfirm={confirmarEliminacion} onCancel={() => { if (!ocupado) setAEliminar(null); }}
       />
     </section>
   );
