@@ -464,7 +464,7 @@ export function DashboardPage() {
   const reportes = datos.reportes || [];
   const reportesActivos = reportes.filter(registroActivo);
   const reportesAlta = reportesActivos.filter((registro) =>
-    ["severidad", "nivelSeveridad", "severity"].some(
+    ["prioridad", "severidad", "nivelSeveridad", "severity"].some(
       (campo) => normalizarTexto(registro[campo]) === "alta",
     ),
   ).length;
@@ -490,7 +490,7 @@ export function DashboardPage() {
       tema: "reports",
       etiqueta: "Reportes activos",
       total: reportesActivos.length,
-      descripcion: `${reportesAlta} con severidad alta`,
+      descripcion: `${reportesAlta} con prioridad alta`,
       href: "/infraestructura",
       accion: "Ver reportes",
       claveError: "reportes",

@@ -4,20 +4,31 @@ import { db } from "../../config/firebaseConfig";
 export const COLECCION_REPORTES = "reportes_infraestructura";
 export const COLECCION_ESPECIALISTAS = "especialistas_nutricion";
 export const CATEGORIAS_REPORTE = ["Vialidad", "Iluminación", "Limpieza"];
-export const SEVERIDADES_REPORTE = ["Baja", "Media", "Alta"];
+export const PRIORIDADES_REPORTE = ["Baja", "Media", "Alta"];
+export const SEVERIDADES_REPORTE = PRIORIDADES_REPORTE;
 export const ESTADOS_REPORTE = ["Pendiente", "En Revisión", "Resuelto"];
 export const ESPECIALIDADES = ["Nutrición Deportiva", "Control de Peso", "Nutrición Funcional"];
 export const numero = (valor) => { if (valor === "" || valor === null || valor === undefined) return null; const n = Number(String(valor).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 export const fechaRegistro = (valor) => { if (!valor) return null; if (typeof valor.toDate === "function") return valor.toDate(); const f = new Date(valor); return Number.isNaN(f.getTime()) ? null : f; };
 export const fechaVisible = (valor) => { const f = fechaRegistro(valor); return f ? new Intl.DateTimeFormat("es-CR", { dateStyle: "medium" }).format(f) : "Sin fecha"; };
+export const esPropietarioReporte = (reporte, user) => Boolean(user?.uid && reporte?.userId === user.uid);
 export const observarReportes = (recibir, fallar) => onSnapshot(collection(db, COLECCION_REPORTES), (snap) => recibir(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (fechaRegistro(b.creadoEn)?.getTime() || 0) - (fechaRegistro(a.creadoEn)?.getTime() || 0))), fallar);
 export const obtenerReporte = async (id) => { const snap = await getDoc(doc(db, COLECCION_REPORTES, id)); return snap.exists() ? { id: snap.id, ...snap.data() } : null; };
 export async function guardarReporte(uid, payload, reporteId = null) {
-  const datos = { titulo: String(payload.titulo || "").trim(), descripcion: String(payload.descripcion || "").trim(), categoria: CATEGORIAS_REPORTE.includes(payload.categoria) ? payload.categoria : "Vialidad", severidad: SEVERIDADES_REPORTE.includes(payload.severidad) ? payload.severidad : "Media", estado: ESTADOS_REPORTE.includes(payload.estado) ? payload.estado : "Pendiente", fotoURL: String(payload.fotoURL || ""), imagenUrl: String(payload.fotoURL || ""), latitud: numero(payload.latitud), longitud: numero(payload.longitud), actualizadoEn: serverTimestamp() };
-  if (reporteId) { await updateDoc(doc(db, COLECCION_REPORTES, reporteId), datos); return reporteId; }
+  const prioridad = payload.prioridad ?? payload.severidad;
+  const datos = { titulo: String(payload.titulo || "").trim(), descripcion: String(payload.descripcion || "").trim(), categoria: CATEGORIAS_REPORTE.includes(payload.categoria) ? payload.categoria : "Vialidad", prioridad: PRIORIDADES_REPORTE.includes(prioridad) ? prioridad : "Media", estado: ESTADOS_REPORTE.includes(payload.estado) ? payload.estado : "Pendiente", fotoURL: String(payload.fotoURL || ""), imagenUrl: String(payload.fotoURL || ""), latitud: numero(payload.latitud), longitud: numero(payload.longitud), actualizadoEn: serverTimestamp() };
+  if (reporteId) {
+    const actual = await getDoc(doc(db, COLECCION_REPORTES, reporteId));
+    if (!actual.exists() || actual.data().userId !== uid) throw new Error("Solo el usuario que creó el reporte puede editarlo.");
+    await updateDoc(doc(db, COLECCION_REPORTES, reporteId), datos); return reporteId;
+  }
   const ref = await addDoc(collection(db, COLECCION_REPORTES), { ...datos, userId: uid, creadoEn: serverTimestamp() }); return ref.id;
 }
-export const eliminarReporte = (id) => deleteDoc(doc(db, COLECCION_REPORTES, id));
+export async function eliminarReporte(id, uid) {
+  const actual = await getDoc(doc(db, COLECCION_REPORTES, id));
+  if (!actual.exists() || actual.data().userId !== uid) throw new Error("Solo el usuario que creó el reporte puede eliminarlo.");
+  await deleteDoc(doc(db, COLECCION_REPORTES, id));
+}
 export const observarEspecialistas = (recibir, fallar) => onSnapshot(collection(db, COLECCION_ESPECIALISTAS), (snap) => recibir(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"))), fallar);
 export async function guardarEspecialista(uid, payload, especialistaId = null) {
   const datos = { nombre: String(payload.nombre || "").trim(), especialidad: ESPECIALIDADES.includes(payload.especialidad) ? payload.especialidad : ESPECIALIDADES[0], contacto: String(payload.contacto || "").trim(), userId: uid, actualizadoEn: serverTimestamp() };

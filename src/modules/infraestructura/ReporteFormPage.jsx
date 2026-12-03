@@ -1,24 +1,55 @@
 import { useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { subirImagen } from "../../shared/utils/storageHelper";
 import { useAuth } from "../auth/AuthContext";
 import MapaCoordenadas from "./MapaCoordenadas";
-import { CATEGORIAS_REPORTE, SEVERIDADES_REPORTE, guardarReporte, obtenerReporte } from "./infraestructuraData";
+import { CATEGORIAS_REPORTE, PRIORIDADES_REPORTE, esPropietarioReporte, guardarReporte, obtenerReporte } from "./infraestructuraData";
 
-const inicial = { titulo: "", descripcion: "", categoria: "Vialidad", severidad: "Media", latitud: "", longitud: "", fotoURL: "" };
+const inicial = { titulo: "", descripcion: "", categoria: "Vialidad", prioridad: "Media", latitud: "", longitud: "", fotoURL: "" };
 
 export default function ReporteFormPage() {
   const { user } = useAuth(); const { reporteId } = useParams(); const navigate = useNavigate(); const editando = Boolean(reporteId);
   const [form, setForm] = useState(inicial); const [archivo, setArchivo] = useState(null); const [confirmar, setConfirmar] = useState(false); const [ocupado, setOcupado] = useState(false); const [cargando, setCargando] = useState(editando); const [error, setError] = useState("");
-  useEffect(() => { if (!reporteId) return undefined; obtenerReporte(reporteId).then((r) => { if (r) setForm({ ...inicial, ...r }); else setError("No se encontró el reporte."); setCargando(false); }).catch(() => { setError("No se pudo cargar el reporte."); setCargando(false); }); return undefined; }, [reporteId]);
-  const cambiar = (e) => setForm((actual) => ({ ...actual, [e.target.name]: e.target.value }));
-  const validar = () => { if (!form.titulo.trim() || !form.descripcion.trim() || !form.latitud || !form.longitud) return "Completa los campos y selecciona un punto en el mapa."; if (!editando && !archivo) return "La foto es obligatoria para crear un reporte."; return ""; };
-  const solicitarGuardado = (e) => { e.preventDefault(); const mensaje = validar(); if (mensaje) setError(mensaje); else { setError(""); setConfirmar(true); } };
+  useEffect(() => { if (!reporteId) return undefined; obtenerReporte(reporteId).then((reporte) => { if (reporte && esPropietarioReporte(reporte, user)) setForm({ ...inicial, ...reporte, prioridad: reporte.prioridad || reporte.severidad || "Media" }); else setError("Solo el usuario que creó el reporte puede editarlo."); setCargando(false); }).catch(() => { setError("No se pudo cargar el reporte."); setCargando(false); }); return undefined; }, [reporteId, user]);
+  const cambiar = (evento) => setForm((actual) => ({ ...actual, [evento.target.name]: evento.target.value }));
+  const validar = () => { if (!form.titulo.trim() || !form.descripcion.trim() || !form.latitud || !form.longitud) return "Completa los campos y las coordenadas de ubicación."; if (!editando && !archivo) return "La foto es obligatoria para crear un reporte."; return ""; };
+  const solicitarGuardado = (evento) => { evento.preventDefault(); const mensaje = validar(); if (mensaje) setError(mensaje); else { setError(""); setConfirmar(true); } };
   const guardar = async () => { setOcupado(true); setError(""); try { const fotoURL = archivo ? await subirImagen(archivo, "reportes") : form.fotoURL; const id = await guardarReporte(user.uid, { ...form, fotoURL }, reporteId); navigate(`/infraestructura/reportes/${id}`, { replace: true }); } catch (e) { setError(e.message || "No se pudo guardar el reporte."); setOcupado(false); setConfirmar(false); } };
-  if (cargando) return <section className="page-container"><p role="status">Cargando reporte…</p></section>;
-  return <section className="page-container infraestructura-page"><header className="page-header"><Link to="/infraestructura/reportes">Volver a reportes</Link><h1>{editando ? "Editar reporte" : "Nuevo reporte"}</h1><p>Registra una incidencia con evidencia y ubicación exacta.</p></header>
-    <form className="placeholder-card infraestructura-form" onSubmit={solicitarGuardado}><div className="infra-form-grid"><label>Título<input name="titulo" value={form.titulo} onChange={cambiar} maxLength={120} required /></label><label>Categoría<select name="categoria" value={form.categoria} onChange={cambiar}>{CATEGORIAS_REPORTE.map((x) => <option key={x}>{x}</option>)}</select></label><label>Severidad<select name="severidad" value={form.severidad} onChange={cambiar}>{SEVERIDADES_REPORTE.map((x) => <option key={x}>{x}</option>)}</select></label></div><label>Descripción<textarea name="descripcion" value={form.descripcion} onChange={cambiar} rows={5} maxLength={1000} required /></label><label>Foto {editando && <small>(selecciona una nueva solo si deseas reemplazarla)</small>}<input type="file" accept="image/*" required={!editando} onChange={(e) => setArchivo(e.target.files?.[0] || null)} /></label>{form.fotoURL && <img className="infra-preview" src={form.fotoURL} alt="Evidencia actual del reporte" />}<fieldset><legend>Ubicación del reporte</legend><p className="text-muted">Selecciona el punto en el mapa o ajusta sus coordenadas.</p><MapaCoordenadas latitud={form.latitud} longitud={form.longitud} onChange={(punto) => setForm((actual) => ({ ...actual, ...punto }))} /><div className="infra-form-grid"><label>Latitud<input name="latitud" type="number" step="any" value={form.latitud} onChange={cambiar} required /></label><label>Longitud<input name="longitud" type="number" step="any" value={form.longitud} onChange={cambiar} required /></label></div></fieldset>{error && <div className="alert-error" role="alert">{error}</div>}<div className="infra-actions"><Link className="btn-secondary" to="/infraestructura/reportes">Cancelar</Link><button className="btn-primary" type="submit">{editando ? "Guardar cambios" : "Registrar reporte"}</button></div></form>
-    <ConfirmDialog open={confirmar} title={editando ? "Confirmar edición" : "Confirmar reporte"} description={editando ? "¿Deseas guardar los cambios de este reporte?" : "¿Deseas registrar este reporte con estado Pendiente?"} confirmLabel={ocupado ? "Guardando…" : "Confirmar"} confirmDisabled={ocupado} onConfirm={guardar} onCancel={() => !ocupado && setConfirmar(false)} /></section>;
-}
 
+  if (cargando) return <section className="page-container"><p role="status">Cargando reporte…</p></section>;
+  if (editando && error) return <section className="page-container infraestructura-page"><div className="placeholder-card infra-denied"><h1>No tienes permiso para editar este reporte</h1><p className="alert-error" role="alert">{error}</p><Link className="infra-back-link" to="/infraestructura/reportes"><ArrowLeft size={17} /> Volver a reportes</Link></div></section>;
+
+  return <section className="page-container infraestructura-page infra-form-page">
+    <header className="infra-form-header">
+      <Link className="infra-back-link" to="/infraestructura/reportes"><ArrowLeft size={17} /> Volver a reportes</Link>
+      <h1>{editando ? "Editar reporte" : "Nuevo reporte"}</h1>
+      <p>Registra una incidencia con evidencia y ubicación exacta.</p>
+    </header>
+    <form className="placeholder-card infraestructura-form" onSubmit={solicitarGuardado}>
+      <div className="infra-form-grid">
+        <label>Título<input name="titulo" value={form.titulo} onChange={cambiar} maxLength={120} required placeholder="Ej. Hueco en la vía" /></label>
+        <label>Categoría<select name="categoria" value={form.categoria} onChange={cambiar}>{CATEGORIAS_REPORTE.map((categoria) => <option key={categoria}>{categoria}</option>)}</select></label>
+        <label>Prioridad<select name="prioridad" value={form.prioridad} onChange={cambiar}>{PRIORIDADES_REPORTE.map((prioridad) => <option key={prioridad}>{prioridad}</option>)}</select></label>
+      </div>
+      <label>Descripción<textarea name="descripcion" value={form.descripcion} onChange={cambiar} rows={4} maxLength={1000} required placeholder="Describe el problema y cómo afecta a la comunidad." /></label>
+      <fieldset>
+        <legend>Ubicación del reporte</legend>
+        <p className="text-muted">Ingresa las coordenadas para ubicar el punto en el mapa.</p>
+        <MapaCoordenadas latitud={form.latitud} longitud={form.longitud} />
+        <div className="infra-form-grid infra-coordinate-grid">
+          <label>Latitud<input name="latitud" type="number" step="any" value={form.latitud} onChange={cambiar} required placeholder="Ej. 9.9281" /></label>
+          <label>Longitud<input name="longitud" type="number" step="any" value={form.longitud} onChange={cambiar} required placeholder="Ej. -84.0907" /></label>
+        </div>
+      </fieldset>
+      <label>Fotografía {editando && <small>(selecciona una nueva solo si deseas reemplazarla)</small>}
+        <input type="file" accept="image/*" required={!editando} onChange={(evento) => setArchivo(evento.target.files?.[0] || null)} />
+      </label>
+      {form.fotoURL && <img className="infra-preview" src={form.fotoURL} alt="Evidencia actual del reporte" />}
+      {error && <div className="alert-error" role="alert">{error}</div>}
+      <div className="infra-form-actions"><Link className="btn-secondary" to="/infraestructura/reportes">Cancelar</Link><button className="btn-primary" type="submit">{editando ? "Guardar cambios" : "Registrar reporte"}</button></div>
+    </form>
+    <ConfirmDialog open={confirmar} title={editando ? "Confirmar edición" : "Confirmar reporte"} description={editando ? "¿Deseas guardar los cambios de este reporte?" : "¿Deseas registrar este reporte con estado Pendiente?"} confirmLabel={ocupado ? "Guardando…" : "Confirmar"} confirmDisabled={ocupado} onConfirm={guardar} onCancel={() => !ocupado && setConfirmar(false)} />
+  </section>;
+}
