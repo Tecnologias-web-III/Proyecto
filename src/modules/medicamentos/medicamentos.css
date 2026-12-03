@@ -1,0 +1,131 @@
+.med-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.med-numero-alerta {
+  color: #8f2222;
+}
+
+.med-banner-alerta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fdecec;
+  color: #8f2222;
+  border: 1px solid #ebc9c9;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.med-sin-foto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--text-muted);
+}
+.med-ficha-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.med-tarjeta {
+  background: #fff;
+  border: 2px solid #b42318;
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.med-tarjeta-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #b42318;
+  color: #fff;
+  margin: -1.25rem -1.25rem 0;
+  padding: 0.6rem 1.25rem;
+  border-radius: 11px 11px 0 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.med-tarjeta-top span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.med-tarjeta-sangre {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.med-tarjeta-sangre strong {
+  font-size: 2.4rem;
+  color: #b42318;
+  line-height: 1;
+}
+
+.med-tarjeta-dato small {
+  color: var(--text-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+}
+
+.med-tarjeta-dato p {
+  margin: 0.1rem 0 0;
+}
+
+@media (max-width: 800px) {
+  .med-ficha-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.med-farmacias-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.med-lista-farmacias {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.med-farmacia {
+  border: 1px solid var(--border, #d8e2ea);
+  border-radius: 10px;
+  padding: 0.85rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.med-farmacia h3,
+.med-farmacia p {
+  margin: 0;
+}
+
+.med-farmacia.is-selected {
+  border-color: var(--primary, #0b3552);
+  background: var(--primary-soft);
+}
+
+@media (max-width: 800px) {
+  .med-farmacias-layout {
+    grid-template-columns: 1fr;
+  }
+}
