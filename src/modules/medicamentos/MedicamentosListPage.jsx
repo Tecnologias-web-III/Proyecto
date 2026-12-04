@@ -290,6 +290,10 @@ export default function MedicamentosListPage() {
             <div>
               <strong>{dependienteActivo.nombreCompleto}</strong>
               <span>{dependienteActivo.edad} años · {dependienteActivo.parentesco} · Cédula {dependienteActivo.cedula}</span>
+              <span>
+                Titular responsable/cuidador: {userData?.nombre || user?.displayName || user?.email || "No registrado"}
+                {(userData?.correo || user?.email) ? ` · ${userData?.correo || user.email}` : ""}
+              </span>
               <span>Alergias y notas: {dependienteActivo.alergiasNotas || "Sin alergias registradas"}</span>
             </div>
             <div className="nutricion-actions">
@@ -373,6 +377,14 @@ export default function MedicamentosListPage() {
                   <p><strong>Disponible:</strong> {medicamento.cantidadDisponible ?? 0} {medicamento.unidadDispensacion || "unidades"} · {critico ? "Stock crítico" : "Stock suficiente"}</p>
                   <p><strong>Vencimiento:</strong> {medicamento.fechaVencimiento || "Sin fecha registrada"}</p>
                   {institucional && <p><strong>Renovaciones:</strong> {medicamento.renovacionesRestantes ?? "No registradas"} disponibles de {medicamento.renovacionesPermitidas ?? "—"}</p>}
+                  {medicamento.tipoPropietario === "adulto_mayor" && (
+                    <p>
+                      <strong>Responsable/cuidador:</strong> {medicamento.cuidadorNombre || userData?.nombre || user?.displayName || "No registrado"}
+                      {(medicamento.cuidadorCorreo || userData?.correo || user?.email)
+                        ? ` · ${medicamento.cuidadorCorreo || userData?.correo || user.email}`
+                        : ""}
+                    </p>
+                  )}
                   {vencido && <div className="med-expired-alert" role="alert">Medicamento vencido. No se pueden registrar tomas.</div>}
                   {institucional && <p><strong>Prescrito por:</strong> {medicamento.prescritoPor || "Institución"} · {medicamento.enteResponsable || "Centro de Salud"}</p>}
                 </div>
@@ -395,6 +407,16 @@ export default function MedicamentosListPage() {
                       {medicamento.fotoURL && <Pill size={14} aria-hidden="true" />}
                     </>
                   )}
+                  <Link
+                    to="/salud/nueva"
+                    state={{
+                      tipoConsulta: "Medicina General",
+                      motivo: `Renovación de receta médica: ${medicamento.nombre || medicamento.nombreMedicamento || "Medicamento"}`,
+                    }}
+                    className="nutricion-btn-sm"
+                  >
+                    Solicitar renovación en consulta
+                  </Link>
                 </div>
               </article>
             );

@@ -27,7 +27,7 @@ const formVacio = {
 };
 
 export default function MedicamentoFormPage() {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const { medId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -138,6 +138,8 @@ export default function MedicamentoFormPage() {
         nombre: propietarioId === user.uid ? "" : dependiente?.nombreCompleto || propietarioNombre,
         tipo: propietarioId === user.uid ? "personal" : "adulto_mayor",
         cuidadorUid: user.uid,
+        cuidadorNombre: propietarioId === user.uid ? "" : userData?.nombre || user?.displayName || "",
+        cuidadorCorreo: propietarioId === user.uid ? "" : userData?.correo || user?.email || "",
       });
       navigate(`${base}?propietario=${encodeURIComponent(propietarioId)}&tipo=${tipoPropietario}&nombre=${encodeURIComponent(propietarioNombre)}`);
     } catch (err) {

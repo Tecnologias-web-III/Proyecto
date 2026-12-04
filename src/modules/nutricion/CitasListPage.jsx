@@ -5,13 +5,17 @@ import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
-  ESTADOS_CITA, analizarCancelacion, cancelarCita, claseEstadoCita,
-  formatearFechaCita, normalizarTexto, observarAntropometria, observarCitas,
-  urlsMapa,
+  ESTADOS_CITA, aceptarHorarioPropuesto, analizarCancelacion, cancelarCita, claseEstadoCita,
+  eliminarCitaEnRevision, fechaHoyCR, formatearFechaCita, normalizarTexto,
+  observarAntropometria, observarCitas, reprogramarCita, urlsMapa,
 } from "./nutricionData";
 import "./nutricion.css";
 
 const PASOS_CITA = ["Solicitud Pendiente", "Cita Confirmada", "Consulta Finalizada"];
+const HORAS_REAGENDA = Array.from({ length: 19 }, (_, indice) => {
+  const minutosDelDia = 7 * 60 + indice * 30;
+  return `${String(Math.floor(minutosDelDia / 60)).padStart(2, "0")}:${String(minutosDelDia % 60).padStart(2, "0")}`;
+});
 
 function StepperCita({ cita }) {
   const estado = normalizarTexto(cita.estado);
@@ -57,6 +61,8 @@ export default function CitasListPage() {
   const [busqueda, setBusqueda] = useState("");
   const [mapaId, setMapaId] = useState(null);
   const [aCancelar, setACancelar] = useState(null);
+  const [aEliminarRevision, setAEliminarRevision] = useState(null);
+  const [reagendamiento, setReagendamiento] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
 
@@ -95,6 +101,17 @@ export default function CitasListPage() {
       ].join(" ")).includes(q)),
     );
   }, [citas, estadoFiltro, busqueda]);
+  const citasFinalizadas = filtradas
+    .filter((cita) => normalizarTexto(cita.estado) === "finalizada")
+    .sort((a, b) => {
+      const fechaOrden = (cita) => {
+        const valor = cita.finalizadaEn || cita.fechaAsignada || cita.fechaCita || cita.fecha;
+        const fecha = valor?.toDate ? valor.toDate() : new Date(valor || 0);
+        return fecha.getTime() || 0;
+      };
+      return fechaOrden(b) - fechaOrden(a);
+    });
+  const citasEnSeguimiento = filtradas.filter((cita) => normalizarTexto(cita.estado) !== "finalizada");
 
   const pendientes = citas.filter((c) => normalizarTexto(c.estado) === "pendiente").length;
   const completadas = citas.filter((c) => ["finalizada", "completada", "resuelta", "cerrada"].includes(normalizarTexto(c.estado))).length;
@@ -106,6 +123,7 @@ export default function CitasListPage() {
   async function confirmarCancelacion() {
     if (!aCancelar || ocupado) return;
     setOcupado(true);
+    setAviso(null);
     try {
       const msg = infoCanc?.tardia
         ? "Cancelada por el ciudadano con menos de 24 horas de anticipación."
@@ -116,6 +134,56 @@ export default function CitasListPage() {
       setAviso({ error: true, texto: error.message || "No se pudo cancelar la cita." });
     } finally {
       setACancelar(null);
+      setOcupado(false);
+    }
+  }
+
+  async function aceptarHorario(cita) {
+    if (!user?.uid || ocupado) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      await aceptarHorarioPropuesto(cita.id, user.uid);
+      setAviso({ texto: "Aceptaste el horario propuesto. La cita quedó confirmada." });
+      setReagendamiento(null);
+      setACancelar(null);
+      setAEliminarRevision(null);
+    } catch (error) {
+      setAviso({ error: true, texto: error.message || "No se pudo confirmar el horario propuesto." });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function confirmarEliminacionRevision() {
+    if (!aEliminarRevision || !user?.uid || ocupado) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      await eliminarCitaEnRevision(aEliminarRevision.id, user.uid);
+      setAviso({ texto: "La cita fue eliminada." });
+      setAEliminarRevision(null);
+      setReagendamiento(null);
+      setACancelar(null);
+    } catch (error) {
+      setAviso({ error: true, texto: error.message || "No se pudo eliminar la cita." });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function confirmarReagendamiento(event) {
+    event.preventDefault();
+    if (!reagendamiento || ocupado) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      await reprogramarCita(reagendamiento.cita.id, reagendamiento.fecha, reagendamiento.hora, user.uid);
+      setAviso({ texto: "Cita reagendada. El cambio quedó registrado en el historial del expediente." });
+      setReagendamiento(null);
+    } catch (error) {
+      setAviso({ error: true, texto: error.message || "No se pudo reagendar la cita." });
+    } finally {
       setOcupado(false);
     }
   }
@@ -169,10 +237,50 @@ export default function CitasListPage() {
 
       {aviso && <div className={aviso.error ? "alert-error" : "alert-success"} role={aviso.error ? "alert" : "status"}>{aviso.texto}</div>}
 
+      {reagendamiento && (
+        <section className="placeholder-card nutricion-section">
+          <div className="nutricion-card-head">
+            <h2>Reagendar cita</h2>
+            <span className="text-muted">{reagendamiento.cita.doctorAsignadoNombre || reagendamiento.cita.doctorAsignado || "Especialista por asignar"}</span>
+          </div>
+          <p>Selecciona una nueva fecha y franja de 30 minutos. Las citas confirmadas se validan contra la agenda del especialista.</p>
+          <form className="nutricion-grid" onSubmit={confirmarReagendamiento}>
+            <label className="nutricion-field">Nueva fecha
+              <input
+                type="date"
+                min={fechaHoyCR()}
+                required
+                value={reagendamiento.fecha}
+                onChange={(event) => setReagendamiento({ ...reagendamiento, fecha: event.target.value })}
+              />
+            </label>
+            <label className="nutricion-field">Nueva franja horaria
+              <select
+                required
+                value={reagendamiento.hora}
+                onChange={(event) => setReagendamiento({ ...reagendamiento, hora: event.target.value })}
+              >
+                {(reagendamiento.cita.estado === "Confirmada"
+                  ? HORAS_REAGENDA.filter((hora) => hora.endsWith(":00") && Number(hora.slice(0, 2)) >= 8)
+                  : HORAS_REAGENDA).map((hora) => <option value={hora} key={hora}>{hora}</option>)}
+              </select>
+            </label>
+            <div className="nutricion-actions">
+              <button type="submit" className="btn-primary" disabled={ocupado}>
+                {ocupado ? "Reagendando…" : "Guardar reagendamiento"}
+              </button>
+              <button type="button" className="btn-secondary" disabled={ocupado} onClick={() => setReagendamiento(null)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.5rem" }}>
         <div className="nutricion-card-head">
-          <h2>Consulta de citas por estado</h2>
-          <span className="text-muted">{filtradas.length} {filtradas.length === 1 ? "cita" : "citas"}</span>
+          <h2>Citas activas y en seguimiento</h2>
+          <span className="text-muted">{citasEnSeguimiento.length} {citasEnSeguimiento.length === 1 ? "cita" : "citas"}</span>
         </div>
         <div className="nutricion-grid">
           <label className="nutricion-field">Estado
@@ -188,19 +296,25 @@ export default function CitasListPage() {
 
         {cargando && <p role="status">Cargando citas…</p>}
         {errorCarga && <div className="alert-error" role="alert">No se pudieron cargar las citas.</div>}
-        {!cargando && !errorCarga && !filtradas.length && (
-          <div className="nutricion-empty">{citas.length ? "Ninguna cita coincide con los filtros." : "Todavía no tienes citas registradas."}</div>
+        {!cargando && !errorCarga && !citasEnSeguimiento.length && (
+          <div className="nutricion-empty">
+            {citasFinalizadas.length
+              ? "No hay otras citas que coincidan con los filtros."
+              : citas.length ? "Ninguna cita coincide con los filtros." : "Todavía no tienes citas registradas."}
+          </div>
         )}
 
-        {!cargando && !errorCarga && filtradas.length > 0 && (
+        {!cargando && !errorCarga && citasEnSeguimiento.length > 0 && (
           <div className="nutricion-citas-grid">
-            {filtradas.map((cita) => {
+            {citasEnSeguimiento.map((cita) => {
               const norm = normalizarTexto(cita.estado);
               const cerrada = ["cancelada", "finalizada", "completada", "resuelta", "cerrada"].includes(norm);
               const cancelable = ["pendiente", "confirmada"].includes(norm);
               const pendiente = norm === "pendiente";
-              const fechaAtencion = cita.fechaAsignada || cita.fechaCita || cita.fecha;
-              const horaAtencion = cita.horaAsignada || cita.horaCita;
+              const enRevision = norm === "en revision";
+              const fechaAtencion = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha;
+              const horaAtencion = cita.horaConfirmada || cita.horaAsignada || cita.horaCita;
+              const mensajeAdministrador = cita.mensajePaciente || cita.observacionPaciente || cita.indicacionesSeguimiento;
               const mapa = urlsMapa(cita.latitud, cita.longitud);
               const verMapa = mapaId === cita.id;
               return (
@@ -213,7 +327,7 @@ export default function CitasListPage() {
                       <small className="text-muted">{formatearFechaCita(fechaAtencion, horaAtencion)}</small>
                     </div>
                     <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>
-                      {pendiente ? "Pendiente de asignación" : cita.estado || "Pendiente"}
+                      {enRevision ? "En Revisión" : pendiente ? "Pendiente de asignación" : cita.estado || "Pendiente"}
                     </span>
                   </div>
                   <StepperCita cita={cita} />
@@ -230,8 +344,8 @@ export default function CitasListPage() {
                       </>
                     ) : (
                       <>
-                        <p><strong>Fecha confirmada:</strong> {cita.fechaAsignada || cita.fechaCita || cita.fecha || "—"}</p>
-                        <p><strong>Hora exacta de atención:</strong> {cita.horaAsignada || cita.horaCita || "Pendiente"}</p>
+                        <p><strong>Fecha confirmada:</strong> {fechaAtencion || "—"}</p>
+                        <p><strong>Hora exacta de atención:</strong> {horaAtencion || "Pendiente"}</p>
                         <p><strong>Especialista asignado:</strong> {cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente"}</p>
                       </>
                     )}
@@ -241,7 +355,16 @@ export default function CitasListPage() {
                   {(cita.fotoURL || cita.imagenUrl) && (
                     <img src={cita.fotoURL || cita.imagenUrl} alt={cita.tipoFoto || "Fotografía"} className="nutricion-thumb" />
                   )}
-                  {(cita.mensajePaciente || cita.observacionPaciente || cita.indicacionesSeguimiento) && (
+                  {enRevision && (
+                    <div className="nutricion-feedback" role="status">
+                      <strong>Respuesta requerida: propuesta del Centro de Salud</strong>
+                      <p>{mensajeAdministrador || "El Centro de Salud revisó tu solicitud y propone confirmar el horario indicado."}</p>
+                      {fechaAtencion && <p><strong>Fecha propuesta:</strong> {fechaAtencion}</p>}
+                      {horaAtencion && <p><strong>Hora propuesta:</strong> {horaAtencion}</p>}
+                      {!fechaAtencion && !horaAtencion && <p>El horario propuesto no incluye una fecha u hora específicas.</p>}
+                    </div>
+                  )}
+                  {!enRevision && mensajeAdministrador && (
                     <div className="nutricion-feedback"><strong>Mensaje del Centro de Salud:</strong> {cita.mensajePaciente || cita.observacionPaciente || cita.indicacionesSeguimiento}</div>
                   )}
                   {(cita.evidenciaClinicaUrl || cita.evidenciaInstitucionalUrl) && (
@@ -262,7 +385,26 @@ export default function CitasListPage() {
                       </button>
                     )}
                     {cancelable && !cerrada && (
-                      <button type="button" className="nutricion-btn-sm is-danger" disabled={ocupado} onClick={() => setACancelar(cita)}>
+                      <button type="button" className="nutricion-btn-sm" disabled={ocupado} onClick={() => {
+                        setAviso(null);
+                        setACancelar(null);
+                        setAEliminarRevision(null);
+                        setReagendamiento({
+                          cita,
+                          fecha: cita.fechaAsignada || cita.fechaCita || cita.fecha || fechaHoyCR(),
+                          hora: cita.horaAsignada || cita.horaCita || cita.horaDesde || HORAS_REAGENDA[0],
+                        });
+                      }}>
+                        Reagendar cita
+                      </button>
+                    )}
+                    {cancelable && !cerrada && (
+                      <button type="button" className="nutricion-btn-sm is-danger" disabled={ocupado} onClick={() => {
+                        setAviso(null);
+                        setReagendamiento(null);
+                        setAEliminarRevision(null);
+                        setACancelar(cita);
+                      }}>
                         <CircleX size={14} aria-hidden="true" /> Cancelar
                       </button>
                     )}
@@ -271,7 +413,89 @@ export default function CitasListPage() {
                         Editar solicitud
                       </Link>
                     )}
+                    {enRevision && (
+                      <>
+                        <button type="button" className="nutricion-btn-sm" disabled={ocupado} onClick={() => aceptarHorario(cita)}>
+                          Aceptar horario
+                        </button>
+                        <button
+                          type="button"
+                          className="nutricion-btn-sm is-danger"
+                          disabled={ocupado}
+                          onClick={() => {
+                            setAviso(null);
+                            setReagendamiento(null);
+                            setACancelar(null);
+                            setAEliminarRevision(cita);
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                      </>
+                    )}
                   </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="placeholder-card nutricion-section">
+        <div className="nutricion-card-head">
+          <h2>Citas Terminadas / Finalizadas</h2>
+          <span className="text-muted">{citasFinalizadas.length} {citasFinalizadas.length === 1 ? "cita" : "citas"}</span>
+        </div>
+        {cargando && <p role="status">Cargando citas finalizadas…</p>}
+        {errorCarga && <div className="alert-error" role="alert">No se pudieron cargar las citas finalizadas.</div>}
+        {!cargando && !errorCarga && !citasFinalizadas.length && (
+          <div className="nutricion-empty">No tienes citas finalizadas que coincidan con los filtros.</div>
+        )}
+        {!cargando && !errorCarga && citasFinalizadas.length > 0 && (
+          <div className="nutricion-citas-grid nutricion-citas-grid-finalizadas">
+            {citasFinalizadas.map((cita) => {
+              const historial = Array.isArray(cita.historial)
+                ? cita.historial.slice()
+                : cita.historial && typeof cita.historial === "object" ? Object.values(cita.historial) : [];
+              historial.sort((a, b) => {
+                const tiempo = (movimiento) => movimiento.fecha?.toDate?.().getTime()
+                  || new Date(movimiento.fecha || 0).getTime()
+                  || 0;
+                return tiempo(a) - tiempo(b);
+              });
+              return (
+                <article className="placeholder-card nutricion-cita-card" key={cita.id}>
+                  <div className="nutricion-cita-top">
+                    <div>
+                      <h3>{cita.doctorAsignadoNombre || cita.doctorAsignado || "Consulta finalizada"}</h3>
+                      <small className="text-muted">{formatearFechaCita(cita.fechaAsignada || cita.fechaCita || cita.fecha, cita.horaAsignada || cita.horaCita)}</small>
+                    </div>
+                    <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>Finalizada</span>
+                  </div>
+                  <StepperCita cita={cita} />
+                  <div className="nutricion-cita-meta">
+                    <p><strong>Tipo de consulta:</strong> {cita.tipoConsulta || cita.area || "Nutrición"}</p>
+                    <p><strong>Especialista:</strong> {cita.doctorAsignadoNombre || cita.doctorAsignado || "—"}</p>
+                    <p><strong>Motivo:</strong> {cita.motivo || cita.descripcion || "—"}</p>
+                  </div>
+                  {historial.length > 0 && (
+                    <div className="nutricion-feedback nutricion-finalized-history">
+                      <strong>Historial clínico</strong>
+                      {historial.map((movimiento, indice) => (
+                        <p key={`${movimiento.fecha || movimiento.estado}-${indice}`}>
+                          <strong>{movimiento.estado || "Movimiento"}</strong>
+                          {(movimiento.observacionPaciente || movimiento.mensajePaciente || movimiento.indicacionesSeguimiento)
+                            ? ` · Seguimiento: ${movimiento.observacionPaciente || movimiento.mensajePaciente || movimiento.indicacionesSeguimiento}`
+                            : ""}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {cita.evidenciaClinicaUrl && (
+                    <a className="nutricion-evidence-link" href={cita.evidenciaClinicaUrl} target="_blank" rel="noreferrer">
+                      Ver evidencia clínica
+                    </a>
+                  )}
                 </article>
               );
             })}
@@ -287,6 +511,17 @@ export default function CitasListPage() {
           : `¿Deseas cancelar la cita del ${formatearFechaCita(fechaCancelacion, horaCancelacion)}?`) : undefined}
         confirmLabel={ocupado ? "Cancelando…" : "Confirmar"} cancelLabel="Mantener cita"
         onConfirm={confirmarCancelacion} onCancel={() => { if (!ocupado) setACancelar(null); }}
+      />
+      <ConfirmDialog
+        open={Boolean(aEliminarRevision)}
+        danger
+        title="Cancelar y eliminar cita"
+        description={aEliminarRevision ? "¿Deseas eliminar esta cita de forma permanente?" : ""}
+        confirmLabel={ocupado ? "Eliminando…" : "Cancelar y eliminar"}
+        cancelLabel="Mantener cita"
+        confirmDisabled={ocupado}
+        onConfirm={confirmarEliminacionRevision}
+        onCancel={() => { if (!ocupado) setAEliminarRevision(null); }}
       />
     </section>
   );

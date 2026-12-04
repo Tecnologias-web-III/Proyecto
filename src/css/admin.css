@@ -3830,3 +3830,190 @@
     width: 100%;
   }
 }
+
+.page-container.admin-page {
+  padding-top: 2.25rem;
+}
+
+.admin-state,
+.admin-priority {
+  display: inline-flex;
+  width: fit-content;
+  white-space: nowrap;
+}
+
+.admin-case-state-stack .admin-state,
+.admin-case-state-stack .admin-priority,
+.admin-audit-table .admin-state {
+  width: fit-content;
+  white-space: nowrap;
+}
+
+.admin-case-state-stack {
+  display: flex;
+  flex-wrap: wrap;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-appointment-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-account-form-footer {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.admin-account-form-footer .admin-role-lock {
+  margin: 0;
+}
+
+.admin-account-form-footer .btn-primary {
+  flex: 0 0 auto;
+}
+
+.admin-account-card {
+  grid-template-columns: minmax(220px, 2fr) minmax(200px, 1.8fr) 110px 120px;
+  align-items: center;
+  gap: 1rem;
+  border-color: #dce6ef;
+}
+
+.admin-account-card-main {
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+}
+
+.admin-account-card-email {
+  min-width: 0;
+  color: #114b72;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-account-card-status {
+  max-width: 100%;
+}
+
+.admin-account-card-action {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-appointment-card {
+  border-color: #dce6ef;
+}
+
+.admin-appointment-history {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.admin-appointment-history-row {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.admin-appointment-history-row:last-child {
+  border-bottom: 0;
+}
+
+.admin-appointment-history-row > strong {
+  color: #114b72;
+}
+
+.admin-pharmacy-inventory-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-color: #dce6ef;
+}
+
+.admin-pharmacy-inventory-main,
+.admin-pharmacy-inventory-side {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+}
+
+.admin-pharmacy-inventory-main {
+  flex: 2 1 0;
+}
+
+.admin-pharmacy-inventory-main > strong {
+  color: #114b72;
+}
+
+.admin-pharmacy-inventory-side {
+  flex: 1 1 0;
+  justify-items: end;
+  text-align: right;
+}
+
+.admin-pharmacy-inventory-entry .admin-stock-critical,
+.admin-pharmacy-inventory-entry .admin-stock-sufficient {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.admin-pharmacy-inventory-entry .admin-stock-sufficient {
+  padding: 0.18rem 0.45rem;
+  border: 1px solid #dce6ef;
+  border-radius: 6px;
+  color: #114b72;
+  background: #eef3f7;
+  font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .admin-account-card {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .admin-account-card-status,
+  .admin-account-card-action {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-account-form-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-account-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-pharmacy-inventory-entry {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-pharmacy-inventory-side {
+    justify-items: start;
+    text-align: left;
+  }
+}

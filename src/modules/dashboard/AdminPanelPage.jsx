@@ -27,6 +27,7 @@ import { useAuth } from "../auth/AuthContext";
 import { Search } from "lucide-react";
 import {
   calcularIMC, expirarCitasVencidas, fechaHoyCR, guardarAntropometria as registrarAntropometria,
+  obtenerUltimaAntropometria,
 } from "../nutricion/nutricionData";
 import {
   gestionarReposicion, prescribirMedicamento, UNIDADES_DISPENSACION,
@@ -349,6 +350,24 @@ function historialOrdenado(registro) {
   return historialComoArray(registro.historial)
     .slice()
     .sort((a, b) => milisegundosDe(marcaTiempoDe(a)) - milisegundosDe(marcaTiempoDe(b)));
+}
+
+function HistorialCitaAdministrativo({ cita }) {
+  const movimientos = historialOrdenado(cita).filter((movimiento) =>
+    movimiento.observacion || movimiento.observacionPaciente);
+  if (!movimientos.length) return null;
+  return (
+    <div className="admin-appointment-history">
+      {movimientos.map((movimiento, indice) => (
+        <div className="admin-appointment-history-row" key={`${milisegundosDe(marcaTiempoDe(movimiento))}-${indice}`}>
+          <strong>{movimiento.estado || "Movimiento"}</strong>
+          <span>{mostrarFecha(marcaTiempoDe(movimiento))}</span>
+          {movimiento.observacion && <span><strong>Nota:</strong> {movimiento.observacion}</span>}
+          {movimiento.observacionPaciente && <span><strong>Mensaje:</strong> {movimiento.observacionPaciente}</span>}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function responsableDe(registro, movimiento, nombreEnte, usuariosPorClave = null) {
@@ -1353,9 +1372,7 @@ function GestionCaso({
   );
   const [horaAsignada, setHoraAsignada] = useState(registro.horaAsignada || "");
   const [observacion, setObservacion] = useState("");
-  const [indicaciones, setIndicaciones] = useState(
-    String(registro.observacionPaciente || registro.indicacionesSeguimiento || "").slice(0, 300),
-  );
+  const [indicaciones, setIndicaciones] = useState("");
   const [pesoInput, setPesoInput] = useState("");
   const [estaturaInput, setEstaturaInput] = useState("");
   const [guardandoMedicion, setGuardandoMedicion] = useState(false);
@@ -1376,8 +1393,7 @@ function GestionCaso({
     if (!guardando) cerrar();
   };
 
-  const estaturaEnMetros = Number(estaturaInput) > 0 ? Number(estaturaInput) / 100 : 0;
-  const imcCalculado = calcularIMC(pesoInput, estaturaEnMetros);
+  const imcCalculado = calcularIMC(pesoInput, estaturaInput);
   const puedeRegistrarAntropometria = config.tipo === "cita"
     && estadoActual === "Confirmada"
     && esMedico
@@ -1653,22 +1669,18 @@ function GestionCaso({
                   <label>Peso (kg)
                     <input
                       name="peso"
-                      type="number"
-                      min="20"
-                      max="350"
-                      step="0.1"
+                      type="text"
+                      inputMode="decimal"
                       value={pesoInput}
                       onChange={(event) => setPesoInput(event.target.value)}
                       required
                     />
                   </label>
-                  <label>Estatura (cm)
+                  <label>Estatura (cm o m)
                     <input
                       name="estaturaCm"
-                      type="number"
-                      min="50"
-                      max="250"
-                      step="0.1"
+                      type="text"
+                      inputMode="decimal"
                       value={estaturaInput}
                       onChange={(event) => setEstaturaInput(event.target.value)}
                       required
@@ -1702,7 +1714,13 @@ function GestionCaso({
           <form id="admin-case-resolution-form" className="admin-form" onSubmit={enviar}>
             <label>
               Siguiente estado permitido
-              <select name="estado" value={estadoSeleccionado} onChange={(event) => setEstadoSeleccionado(event.target.value)} required>
+              <select name="estado" value={estadoSeleccionado} onChange={(event) => {
+                if (event.target.value !== estadoSeleccionado) {
+                  setObservacion("");
+                  setIndicaciones("");
+                }
+                setEstadoSeleccionado(event.target.value);
+              }} required>
                 <option value={estadoActual}>{estadoActual}</option>
                 {opciones.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
               </select>
@@ -2892,11 +2910,13 @@ function CuentasDelEnte({ rol, nombreEnte, uid, esDirectorEnte }) {
             required
           />
         </label>
-        <p className="admin-role-lock">Rol asignado automáticamente: <strong>{rol}</strong> · Nivel institucional: <strong>Colaborador</strong></p>
+        <div className="admin-account-form-footer">
+          <p className="admin-role-lock">Rol asignado automáticamente: <strong>{rol}</strong> · Nivel institucional: <strong>Colaborador</strong></p>
+          <button type="submit" className="btn-primary" disabled={guardando}>
+            {guardando ? "Creando cuenta…" : "Crear cuenta del ente"}
+          </button>
+        </div>
         {aviso && <p className={aviso.error ? "admin-error" : "admin-success"} role={aviso.error ? "alert" : "status"}>{aviso.texto}</p>}
-        <button type="submit" className="btn-primary" disabled={guardando}>
-          {guardando ? "Creando cuenta…" : "Crear cuenta del ente"}
-        </button>
       </form>
 
       <div className="admin-account-list">
@@ -2919,23 +2939,21 @@ function CuentasDelEnte({ rol, nombreEnte, uid, esDirectorEnte }) {
                   <article className="admin-account-card" key={cuenta.id}>
                     <div className="admin-account-card-main">
                       <strong>{cuenta.nombre || "Usuario"}</strong>
-                      <span>{cuenta.correo || "Sin correo institucional"}</span>
-                    </div>
-                    <div className="admin-account-card-meta">
                       <span>{cuenta.cargoArea || "Área institucional"} · {cuenta.nivelInstitucional === "colaborador" ? "Colaborador" : "Director del Ente"}{cuenta.codigoProfesional ? ` · Código ${cuenta.codigoProfesional}` : ""}</span>
-                      <span className={`admin-state ${cuenta.activo === false ? "is-resueltos" : "is-proceso"}`}>
-                        {cuenta.activo === false ? "Inactivo" : "Activo"}
-                      </span>
-                      {cuenta.nivelInstitucional === "colaborador" && (
-                        <button
-                          type="button"
-                          className="admin-action-button"
-                          onClick={() => cambiarEstadoCuenta(cuenta)}
-                        >
-                          {cuenta.activo === false ? "Activar" : "Desactivar"}
-                        </button>
-                      )}
                     </div>
+                    <span className="admin-account-card-email">{cuenta.correo || "Sin correo institucional"}</span>
+                    <span className={`admin-state admin-account-card-status ${cuenta.activo === false ? "is-resueltos" : "is-proceso"}`}>
+                      {cuenta.activo === false ? "Inactivo" : "Activo"}
+                    </span>
+                    {cuenta.nivelInstitucional === "colaborador" && (
+                      <button
+                        type="button"
+                        className="admin-action-button admin-account-card-action"
+                        onClick={() => cambiarEstadoCuenta(cuenta)}
+                      >
+                        {cuenta.activo === false ? "Activar" : "Desactivar"}
+                      </button>
+                    )}
                   </article>
                 ))}
               </div>
@@ -3256,6 +3274,8 @@ function PrescripcionMedicaPanel({
         nombre: adultosMayor.find((persona) => persona.id === propietarioId).nombreCompleto,
         tipo: "adulto_mayor",
         alergiasNotas: adultosMayor.find((persona) => persona.id === propietarioId).alergiasNotas || "",
+        cuidadorNombre: paciente?.nombre || "Titular responsable",
+        cuidadorCorreo: paciente?.correo || "",
       }
       : null;
   const fichaPaciente = fichas.registros.find((ficha) => ficha.userId === pacienteUid || ficha.id === pacienteUid);
@@ -3314,6 +3334,8 @@ function PrescripcionMedicaPanel({
         propietarioNombre: propietario.nombre,
         tipoPropietario: propietario.tipo,
         cuidadorUid: pacienteUid,
+        cuidadorNombre: propietario.cuidadorNombre || "",
+        cuidadorCorreo: propietario.cuidadorCorreo || "",
         nombreMedicamento: String(datos.get("nombreMedicamento") || ""),
         dosis: `${String(datos.get("cantidadPorToma") || "")} ${String(datos.get("unidadDispensacion") || "")}`,
         unidadDispensacion: String(datos.get("unidadDispensacion") || ""),
@@ -3399,11 +3421,17 @@ function PrescripcionMedicaPanel({
               ))}
             </select>
           </label>
-          {propietario && (
+          {(propietario || adultosMayor.length > 0) && (
             <div className="admin-clinical-alert" role="status">
-              <strong>Seguridad clínica · {propietario.nombre}</strong>
-              <span>Alergias: {alergiasDestinatario || "Sin alergias registradas"}</span>
-              <span>Notas médicas: {notasClinicasDestinatario || "Sin notas médicas registradas"}</span>
+              {propietario && <strong>Seguridad clínica · {propietario.nombre}</strong>}
+              {adultosMayor.map((persona) => (
+                <span key={persona.id}>
+                  Adulto mayor a cargo: {persona.nombreCompleto} · Titular responsable/cuidador: {paciente?.nombre || "Titular responsable"}
+                  {paciente?.correo ? ` · ${paciente.correo}` : ""}
+                </span>
+              ))}
+              {propietario && <span>Alergias: {alergiasDestinatario || "Sin alergias registradas"}</span>}
+              {propietario && <span>Notas médicas: {notasClinicasDestinatario || "Sin notas médicas registradas"}</span>}
             </div>
           )}
           <label>Medicamento
@@ -3446,6 +3474,12 @@ function PrescripcionMedicaPanel({
               <article className="admin-pharmacy-entry" key={medicamento.id}>
                 <strong>{medicamento.nombre || medicamento.nombreMedicamento}</strong>
                 <span>{medicamento.propietarioNombre || "Paciente"} · {medicamento.enteResponsable || nombreEnte}</span>
+                {medicamento.tipoPropietario === "adulto_mayor" && (
+                  <span>
+                    Adulto mayor a cargo · Titular responsable/cuidador: {medicamento.cuidadorNombre || "No registrado"}
+                    {medicamento.cuidadorCorreo ? ` · ${medicamento.cuidadorCorreo}` : ""}
+                  </span>
+                )}
                 <span>{medicamento.cantidadDisponible ?? 0} {medicamento.unidadDispensacion || "unidades"} · {medicamento.frecuencia || "—"}</span>
                 <span>Prescrito por: {medicamento.prescritoPor || "Cuerpo médico"} · Vence: {medicamento.fechaVencimiento || "Sin fecha"}</span>
               </article>
@@ -3709,20 +3743,23 @@ function SupervisionFarmaceuticaPanel({
                 {medicamentosPagina.map((medicamento) => {
                   const stockCritico = Number(medicamento.cantidadDisponible) < 5;
                   return (
-                    <article className="admin-pharmacy-entry" key={medicamento.id}>
-                      <strong>
-                        {medicamento.nombre || medicamento.nombreMedicamento}
-                        {stockCritico ? " · Stock crítico" : ""}
-                      </strong>
-                      <span>
-                        {medicamento.propietarioNombre || "Paciente"} · {medicamento.tipoPropietario === "adulto_mayor" ? "Adulto mayor" : "Titular"} · Prescripción institucional
-                      </span>
-                      <span className={stockCritico ? "admin-stock-critical" : undefined}>
-                        Disponible: {medicamento.cantidadDisponible ?? 0} {medicamento.unidadDispensacion || "unidades"} · {medicamento.dosis || "—"} · {medicamento.frecuencia || "—"}
-                      </span>
-                      <span>
-                        Asignado a: {medicamento.asignadoANombre || "Pendiente de farmacia"}
-                      </span>
+                    <article className="admin-pharmacy-entry admin-pharmacy-inventory-entry" key={medicamento.id}>
+                      <div className="admin-pharmacy-inventory-main">
+                        <strong>{medicamento.nombre || medicamento.nombreMedicamento}</strong>
+                        <span>
+                          {medicamento.propietarioNombre || "Paciente"} · {medicamento.tipoPropietario === "adulto_mayor" ? "Adulto mayor a cargo" : "Titular"}
+                        </span>
+                        {medicamento.tipoPropietario === "adulto_mayor" && (
+                          <span>Cuidador: {medicamento.cuidadorNombre || "No registrado"}</span>
+                        )}
+                        <span>Dosis: {medicamento.dosis || "—"} · {medicamento.frecuencia || "—"}</span>
+                      </div>
+                      <div className="admin-pharmacy-inventory-side">
+                        <span className={stockCritico ? "admin-stock-critical" : "admin-stock-sufficient"}>
+                          {stockCritico ? "Stock crítico" : "Stock suficiente"} · {medicamento.cantidadDisponible ?? 0} {medicamento.unidadDispensacion || "unidades"}
+                        </span>
+                        <span>Responsable asignado: {medicamento.asignadoANombre || "Pendiente de farmacia"}</span>
+                      </div>
                     </article>
                   );
                 })}
@@ -3882,9 +3919,8 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
   const [hora, setHora] = useState(cita.horaAsignada || cita.horaCita || "");
   const [estado, setEstado] = useState(cita.estado || "Pendiente");
   const [observacionInterna, setObservacionInterna] = useState("");
-  const [mensajePaciente, setMensajePaciente] = useState(
-    String(cita.mensajePaciente || cita.observacionPaciente || "").slice(0, 300),
-  );
+  const [mensajePaciente, setMensajePaciente] = useState("");
+  const [reagendando, setReagendando] = useState(false);
   const [archivo, setArchivo] = useState(null);
   const [vistaPrevia, setVistaPrevia] = useState("");
   const [error, setError] = useState("");
@@ -3928,6 +3964,13 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
     if (requiereAsignacion && fecha === fechaSolicitada && cita.horaDesde && cita.horaHasta
       && (hora < cita.horaDesde || hora > cita.horaHasta)) {
       setError("La hora confirmada debe estar dentro de la disponibilidad indicada por el paciente.");
+      return;
+    }
+    if (reagendando && cita.estado === "Confirmada"
+      && fecha === (cita.fechaAsignada || cita.fechaCita || cita.fecha)
+      && hora === (cita.horaAsignada || cita.horaCita)
+      && doctorUid === (cita.doctorAsignadoId || cita.asignadoAUid)) {
+      setError("Selecciona una fecha, hora o especialista diferente para reagendar.");
       return;
     }
 
@@ -4026,9 +4069,17 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
           nombre: actual.doctorAsignadoNombre || actual.doctorAsignado || "",
           cargoArea: actual.doctorEspecialidad || actual.asignadoAArea || "",
         } : null);
+        const huboReagendamiento = estadoActual === "Confirmada" && requiereAsignacion
+          && (fecha !== (actual.fechaAsignada || actual.fechaCita || actual.fecha)
+            || hora !== (actual.horaAsignada || actual.horaCita)
+            || doctorGuardado?.id !== (actual.doctorAsignadoId || actual.asignadoAUid));
+        const fechaAnterior = actual.fechaAsignada || actual.fechaCita || actual.fecha || "sin fecha";
+        const horaAnterior = actual.horaAsignada || actual.horaCita || "sin hora";
         const evento = {
           estado,
-          observacion: observacionInterna.trim(),
+          observacion: huboReagendamiento
+            ? `Cita reagendada de ${fechaAnterior} ${horaAnterior} a ${fecha} ${hora}. ${observacionInterna.trim()}`
+            : observacionInterna.trim(),
           observacionPaciente: mensajePaciente.trim(),
           fecha: new Date().toISOString(),
           responsableUid: responsable.responsableUid,
@@ -4039,7 +4090,13 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
           doctorAsignadoNombre: doctorGuardado?.nombre || "",
           doctorEspecialidad: doctorGuardado?.cargoArea || "",
           evidenciaUrl,
-          tipoEvento: "gestion_director",
+          tipoEvento: huboReagendamiento ? "reagendamiento_director" : "gestion_director",
+          ...(huboReagendamiento ? {
+            fechaAnterior,
+            horaAnterior,
+            fechaNueva: fecha,
+            horaNueva: hora,
+          } : {}),
         };
         const actualizacion = {
           estado,
@@ -4166,7 +4223,13 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
           <h3>Resolución institucional</h3>
           <form id="admin-appointment-assignment" className="admin-form admin-clinical-form" onSubmit={guardarAsignacion}>
             <label>Estado del expediente
-              <select value={estado} onChange={(event) => setEstado(event.target.value)} required>
+            <select value={estado} onChange={(event) => {
+              if (event.target.value !== estado) {
+                setObservacionInterna("");
+                setMensajePaciente("");
+              }
+              setEstado(event.target.value);
+            }} required>
                 {estadosDisponibles.map((opcion) => <option value={opcion} key={opcion}>{opcion}</option>)}
               </select>
             </label>
@@ -4193,6 +4256,19 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
                 {HORAS_AGENDA.map((franja) => <option value={franja} key={franja}>{franja}</option>)}
               </select>
             </label>
+            {cita.estado === "Confirmada" && (
+              <>
+                <button type="button" className="admin-action-button" onClick={() => {
+                  setReagendando(true);
+                  setFecha("");
+                  setHora("");
+                  setError("");
+                }}>
+                  Reagendar cita
+                </button>
+                {reagendando && <p className="admin-status">Selecciona la nueva fecha y franja para validar la disponibilidad del especialista.</p>}
+              </>
+            )}
             <label>Observación técnica interna
               <textarea rows={3} maxLength={300} value={observacionInterna} onChange={(event) => setObservacionInterna(event.target.value)} required />
               <span className="admin-character-count">{observacionInterna.length} / 300 caracteres</span>
@@ -4227,7 +4303,7 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
       <div className="admin-modal-footer">
         <button type="button" className="admin-cancel-button" onClick={cerrar} disabled={guardando}>Cancelar</button>
         <button type="submit" form="admin-appointment-assignment" className="btn-primary admin-save-button" disabled={guardando || (requiereAsignacion && !doctores.length)}>
-          {guardando ? "Guardando…" : estado === "Confirmada" ? "Confirmar cita" : "Guardar cambios"}
+          {guardando ? "Guardando…" : reagendando ? "Guardar reagendamiento" : estado === "Confirmada" ? "Confirmar cita" : "Guardar cambios"}
         </button>
       </div>
     </VentanaGestion>
@@ -4270,7 +4346,10 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
   const [estadoFiltro, setEstadoFiltro] = useState("todos");
   const [prioridadFiltro, setPrioridadFiltro] = useState("todas");
   const [asignacionFiltro, setAsignacionFiltro] = useState("todos");
-  const citasVisibles = citas.registros.filter((cita) => normalizarTexto(cita.estado) !== "cancelada");
+  const citasCerradas = citas.registros.filter((cita) =>
+    ["cancelada", "rechazada", "finalizada"].includes(normalizarTexto(cita.estado)));
+  const citasVisibles = citas.registros.filter((cita) =>
+    !["cancelada", "rechazada", "finalizada"].includes(normalizarTexto(cita.estado)));
   const pendientesCount = citasVisibles.filter((cita) => cita.estado === "Pendiente").length;
   const atendidasCount = citasVisibles.filter((cita) => cita.estado === "Atendida por Especialista").length;
   const estadosDisponibles = [...new Set(citasVisibles.map((cita) => cita.estado).filter(Boolean))].sort();
@@ -4297,7 +4376,8 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
 
   useEffect(() => {
     if (seleccionada && citas.registros.some((cita) =>
-      cita.id === seleccionada.id && normalizarTexto(cita.estado) === "cancelada")) {
+      cita.id === seleccionada.id
+      && ["cancelada", "rechazada", "finalizada"].includes(normalizarTexto(cita.estado)))) {
       setSeleccionada(null);
     }
   }, [seleccionada, citas.registros]);
@@ -4376,8 +4456,10 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
                     <span>{cita.tipoConsulta || "Consulta de salud"} · {cita.fecha || cita.fechaCita || "Fecha sin indicar"}</span>
                     <span>Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</span>
                     <span>Especialista: {cita.doctorAsignadoNombre || cita.asignadoANombre || "Sin asignar"}</span>
-                    <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
-                    <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                    <div className="admin-appointment-badges">
+                      <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                      <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                    </div>
                     <p>{cita.motivo || cita.descripcion || "Sin motivo indicado."}</p>
                   </div>
                   <button type="button" className="admin-action-button admin-primary-action" onClick={() => setSeleccionada(cita)}>
@@ -4395,6 +4477,29 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
         onChange={setPagina}
         etiqueta="Paginación de citas y consultas"
       />
+      {!citas.cargando && !citas.error && (
+        <section className="admin-health-section">
+          <h3>Historial de Citas (Finalizadas y Cerradas)</h3>
+          {citasCerradas.length ? (
+            <div className="admin-pending-appointments">
+              {citasCerradas.map((cita) => (
+                <article className="admin-appointment-card is-readonly" key={cita.id}>
+                  <div>
+                    <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
+                    <span>{cita.fechaAsignada || cita.fechaCita || cita.fecha || "Fecha sin indicar"} · {cita.horaAsignada || cita.horaCita || "—"}</span>
+                    <span>{cita.tipoConsulta || "Consulta"} · {cita.motivo || cita.descripcion || "Sin motivo indicado."}</span>
+                    <HistorialCitaAdministrativo cita={cita} />
+                  </div>
+                  <div className="admin-appointment-badges">
+                    <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                    <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : <p className="admin-status admin-empty-state">Aún no hay citas finalizadas o cerradas.</p>}
+        </section>
+      )}
       {seleccionada && (
         <GestionAsignacionCita
           cita={seleccionada}
@@ -4429,6 +4534,10 @@ function GestionConsultaClinica({
   cita, uid, correoUsuario, responsable, catalogoMedicamentos = [], cerrar, completada,
 }) {
   const [dependientes, setDependientes] = useState([]);
+  const [responsableTitular, setResponsableTitular] = useState({
+    nombre: cita.usuarioNombre || cita.nombrePaciente || "Titular",
+    correo: cita.usuarioCorreo || cita.correo || "",
+  });
   const [alergiasTitular, setAlergiasTitular] = useState("");
   const [cargandoDatosClinicos, setCargandoDatosClinicos] = useState(true);
   const [errorDatosClinicos, setErrorDatosClinicos] = useState("");
@@ -4441,7 +4550,7 @@ function GestionConsultaClinica({
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const pacienteUid = cita.usuarioId || cita.userId || "";
-  const imcCalculado = calcularIMC(peso, Number(estaturaCm) / 100);
+  const imcCalculado = calcularIMC(peso, estaturaCm);
   const medicamentosAnteriores = [...new Set(catalogoMedicamentos
     .map((medicamento) => String(medicamento.nombre || medicamento.nombreMedicamento || "").trim())
     .filter(Boolean))]
@@ -4465,9 +4574,11 @@ function GestionConsultaClinica({
       setCargandoDatosClinicos(true);
       setErrorDatosClinicos("");
       try {
-        const [fichas, personas] = await Promise.all([
+        const [fichas, personas, cuentaTitular, antropometria] = await Promise.all([
           getDocs(query(collection(db, "fichas_emergencia"), where("userId", "==", pacienteUid))),
           getDocs(query(collection(db, "dependientes_botiquin"), where("cuidadorUid", "==", pacienteUid))),
+          getDoc(doc(db, "usuarios", pacienteUid)),
+          obtenerUltimaAntropometria(pacienteUid),
         ]);
         if (!activa) return;
         const fichaPorId = fichas.empty
@@ -4477,6 +4588,13 @@ function GestionConsultaClinica({
         const ficha = fichas.docs[0]?.data() || (fichaPorId?.exists() ? fichaPorId.data() : null);
         setAlergiasTitular(ficha?.alergias || "Sin alergias registradas.");
         setDependientes(personas.docs.map((documento) => ({ id: documento.id, ...documento.data() })));
+        const perfilTitular = cuentaTitular.exists() ? cuentaTitular.data() : {};
+        setResponsableTitular({
+          nombre: perfilTitular.nombre || cita.usuarioNombre || cita.nombrePaciente || "Titular",
+          correo: perfilTitular.correo || cita.usuarioCorreo || cita.correo || "",
+        });
+        setPeso(antropometria.peso);
+        setEstaturaCm(antropometria.estatura);
       } catch (cargaError) {
         console.error("Error al cargar antecedentes de la consulta:", cargaError);
         if (activa) setErrorDatosClinicos("No se pudieron cargar las alergias del paciente. La consulta no puede cerrarse hasta verificarlas.");
@@ -4560,12 +4678,16 @@ function GestionConsultaClinica({
             propietarioId: pacienteUid,
             propietarioNombre: cita.usuarioNombre || cita.nombrePaciente || "Paciente",
             tipoPropietario: "personal",
+            cuidadorNombre: "",
+            cuidadorCorreo: "",
           }
           : dependientes.find((persona) => persona.id === medicamento.destinatario)
             ? {
               propietarioId: medicamento.destinatario,
               propietarioNombre: dependientes.find((persona) => persona.id === medicamento.destinatario).nombreCompleto,
               tipoPropietario: "adulto_mayor",
+              cuidadorNombre: responsableTitular.nombre,
+              cuidadorCorreo: responsableTitular.correo,
             }
             : null;
         if (!propietario) throw new Error("Selecciona un destinatario válido para cada prescripción.");
@@ -4575,6 +4697,8 @@ function GestionConsultaClinica({
           propietarioNombre: propietario.propietarioNombre,
           tipoPropietario: propietario.tipoPropietario,
           cuidadorUid: pacienteUid,
+          cuidadorNombre: propietario.cuidadorNombre,
+          cuidadorCorreo: propietario.cuidadorCorreo,
           citaId: cita.id,
           nombreMedicamento: medicamento.nombre,
           dosis: medicamento.dosis,
@@ -4672,17 +4796,24 @@ function GestionConsultaClinica({
               <>
                 <p><strong>{cita.usuarioNombre || "Paciente"}:</strong> {alergiasTitular}</p>
                 {dependientes.map((persona) => (
-                  <p key={persona.id}><strong>{persona.nombreCompleto}:</strong> {persona.alergiasNotas || "Sin alergias registradas."}</p>
+                  <p key={persona.id}>
+                    <strong>{persona.nombreCompleto} · Adulto mayor a cargo</strong>
+                    {" · Responsable/cuidador: "}
+                    {responsableTitular.nombre}
+                    {responsableTitular.correo ? ` · ${responsableTitular.correo}` : ""}
+                    {" · Alergias: "}
+                    {persona.alergiasNotas || "Sin alergias registradas."}
+                  </p>
                 ))}
               </>
             )}
           </div>
           <div className="admin-clinical-measurements">
             <label>Peso (kg)
-              <input name="peso" type="number" min="20" max="350" step="0.1" value={peso} onChange={(event) => setPeso(event.target.value)} required />
+              <input name="peso" type="text" inputMode="decimal" value={peso} onChange={(event) => setPeso(event.target.value)} required />
             </label>
-            <label>Estatura (cm)
-              <input name="estaturaCm" type="number" min="50" max="250" step="0.1" value={estaturaCm} onChange={(event) => setEstaturaCm(event.target.value)} required />
+            <label>Estatura (cm o m)
+              <input name="estaturaCm" type="text" inputMode="decimal" value={estaturaCm} onChange={(event) => setEstaturaCm(event.target.value)} required />
             </label>
             <label>IMC calculado
               <output className="admin-clinical-imc" aria-live="polite">
@@ -4707,7 +4838,14 @@ function GestionConsultaClinica({
               <>
                 <p><strong>{cita.usuarioNombre || "Paciente"}:</strong> {alergiasTitular}</p>
                 {dependientes.map((persona) => (
-                  <p key={persona.id}><strong>{persona.nombreCompleto}:</strong> {persona.alergiasNotas || "Sin alergias registradas."}</p>
+                  <p key={persona.id}>
+                    <strong>{persona.nombreCompleto} · Adulto mayor a cargo</strong>
+                    {" · Responsable/cuidador: "}
+                    {responsableTitular.nombre}
+                    {responsableTitular.correo ? ` · ${responsableTitular.correo}` : ""}
+                    {" · Alergias: "}
+                    {persona.alergiasNotas || "Sin alergias registradas."}
+                  </p>
                 ))}
               </>
             )}
@@ -4838,7 +4976,9 @@ function ConsultasMedicasPanel({ citas, uid, correoUsuario, responsable, catalog
     .filter((cita) => cita.estado === "Confirmada" && coincideAsignadoCuenta(cita, uid, correoUsuario))
     .sort((a, b) => `${a.fechaAsignada || a.fechaCita || ""}T${a.horaAsignada || ""}`.localeCompare(`${b.fechaAsignada || b.fechaCita || ""}T${b.horaAsignada || ""}`));
   const finalizadas = citas.registros
-    .filter((cita) => cita.estado === "Finalizada" && coincideAsignadoCuenta(cita, uid, correoUsuario))
+    .filter((cita) =>
+      ["finalizada", "rechazada", "cancelada"].includes(normalizarTexto(cita.estado))
+      && coincideAsignadoCuenta(cita, uid, correoUsuario))
     .sort((a, b) => String(b.finalizadaEn || b.fechaAsignada || "").localeCompare(String(a.finalizadaEn || a.fechaAsignada || "")));
   const paginasActivas = Math.max(1, Math.ceil(activas.length / ADMIN_CASES_PER_PAGE));
   const paginasFinalizadas = Math.max(1, Math.ceil(finalizadas.length / ADMIN_CASES_PER_PAGE));
@@ -4899,18 +5039,21 @@ function ConsultasMedicasPanel({ citas, uid, correoUsuario, responsable, catalog
             <AdminPaginacion pagina={paginaActivaVisible} paginas={paginasActivas} total={activas.length} porPagina={ADMIN_CASES_PER_PAGE} onChange={setPaginaActivas} etiqueta="Paginación de consultas activas" />
           </section>
           <section className="admin-health-section">
-            <h3>Finalizadas / Resueltas</h3>
+            <h3>Historial de Citas (Finalizadas y Cerradas)</h3>
             {finalizadas.length ? finalizadasPagina.map((cita) => (
               <article className="admin-appointment-card is-readonly" key={cita.id}>
                 <div>
                   <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
                   <span>{cita.fechaAsignada || cita.fechaCita || cita.fecha} · {cita.horaAsignada || cita.horaCita || "—"} · {cita.tipoConsulta || "Consulta"}</span>
-                  <span>Diagnóstico / indicaciones: {cita.diagnosticoFinal || cita.indicacionesFinales || "—"}</span>
+                  <HistorialCitaAdministrativo cita={cita} />
                 </div>
-                <span className="admin-state is-resueltos">Finalizada</span>
+                <div className="admin-appointment-badges">
+                  <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                  <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                </div>
               </article>
-            )) : <p className="admin-status admin-empty-state">Aún no tienes consultas finalizadas.</p>}
-            <AdminPaginacion pagina={paginaFinalizadaVisible} paginas={paginasFinalizadas} total={finalizadas.length} porPagina={ADMIN_CASES_PER_PAGE} onChange={setPaginaFinalizadas} etiqueta="Paginación de consultas finalizadas" />
+            )) : <p className="admin-status admin-empty-state">Aún no tienes citas finalizadas o cerradas.</p>}
+            <AdminPaginacion pagina={paginaFinalizadaVisible} paginas={paginasFinalizadas} total={finalizadas.length} porPagina={ADMIN_CASES_PER_PAGE} onChange={setPaginaFinalizadas} etiqueta="Paginación del historial de citas" />
           </section>
         </>
       )}
