@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
@@ -16,15 +16,18 @@ const HORAS_SOLICITUD = Array.from({ length: 19 }, (_, indice) => {
 export default function CitaFormPage() {
   const { citaId } = useParams();
   const esEdicion = Boolean(citaId);
+  const location = useLocation();
   const navigate = useNavigate();
   const basePath = useNutricionBasePath();
   const { user, userData } = useAuth();
-  const [tipoConsulta, setTipoConsulta] = useState("Nutrición Clínica");
+  const [tipoConsulta, setTipoConsulta] = useState(
+    location.state?.tipoConsulta === "Medicina General" ? "Medicina General" : "Nutrición Clínica",
+  );
   const [prioridad, setPrioridad] = useState("Normal");
   const [fecha, setFecha] = useState(fechaHoyCR());
   const [horaDesde, setHoraDesde] = useState("");
   const [horaHasta, setHoraHasta] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(typeof location.state?.motivo === "string" ? location.state.motivo : "");
   const [cargandoCita, setCargandoCita] = useState(esEdicion);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");

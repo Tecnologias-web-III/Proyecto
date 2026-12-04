@@ -90,6 +90,8 @@ export async function guardarMedicamento(uid, form, id = null, propietario = {})
     renovacionesPermitidas,
     renovacionesRestantes: renovacionesPermitidas,
     fotoURL: form.fotoURL || "",
+    cuidadorNombre: propietario.tipo === "adulto_mayor" ? String(propietario.cuidadorNombre || "").trim() : "",
+    cuidadorCorreo: propietario.tipo === "adulto_mayor" ? String(propietario.cuidadorCorreo || "").trim() : "",
     actualizadoEn: serverTimestamp(),
   };
 
@@ -197,7 +199,8 @@ export async function eliminarDependiente(id, cuidadorUid) {
 }
 
 export async function prescribirMedicamento({
-  pacienteUid, propietarioId, propietarioNombre, tipoPropietario, cuidadorUid, citaId,
+  pacienteUid, propietarioId, propietarioNombre, tipoPropietario, cuidadorUid,
+  cuidadorNombre, cuidadorCorreo, citaId,
   nombreMedicamento, dosis, frecuencia, duracion, cantidadAsignada,
   unidadDispensacion, cantidadPorToma, fechaVencimiento,
   renovacionesPermitidas, indicaciones, prescritoPor, prescritoPorUid, enteResponsable,
@@ -285,6 +288,8 @@ export async function prescribirMedicamento({
     propietarioNombre,
     tipoPropietario,
     cuidadorUid: cuidadorUid || pacienteUid,
+    cuidadorNombre: tipoPropietario === "adulto_mayor" ? String(cuidadorNombre || "").trim() : "",
+    cuidadorCorreo: tipoPropietario === "adulto_mayor" ? String(cuidadorCorreo || "").trim() : "",
     nombre,
     nombreMedicamento: nombre,
     dosis: dosisTexto,

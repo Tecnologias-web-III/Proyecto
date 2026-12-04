@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, deleteField, doc, getDoc, getDocs, onSnapshot, query,
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query,
   runTransaction, serverTimestamp, setDoc, updateDoc, where,
 } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
@@ -46,8 +46,9 @@ const historialComoLista = (historial) => Array.isArray(historial)
 
 export const numeroValido = (v) => {
   if (v === "" || v === null || v === undefined) return null;
-  const n = Number(String(v).replace(",", "."));
-  return Number.isFinite(n) ? n : null;
+  const normalizado = String(v).trim().replace(",", ".");
+  const n = parseFloat(normalizado);
+  return Number.isFinite(n) && Number.isFinite(Number(normalizado)) ? n : null;
 };
 
 export function cuposLibres(horario) {
@@ -115,9 +116,12 @@ export const nivelImc = (imc) => {
   return RANGOS_IMC.find(([tope]) => n < tope)?.[2] || "high";
 };
 
-export function calcularIMC(pesoKg, estaturaM) {
+export function calcularIMC(pesoKg, estatura) {
   const peso = numeroValido(pesoKg);
-  const est = numeroValido(estaturaM);
+  const estaturaIngresada = numeroValido(estatura);
+  const est = estaturaIngresada === null
+    ? null
+    : estaturaIngresada < 3 ? estaturaIngresada : estaturaIngresada / 100;
   if (peso === null || est === null || peso <= 0 || est <= 0) return null;
   const imc = Number((peso / (est * est)).toFixed(1));
   const [, categoria, nivel] = RANGOS_IMC.find(([tope]) => imc < tope) || [0, "Obesidad grado III", "high"];
@@ -258,6 +262,64 @@ export const observarAntropometria = (uid, recibir, fallar) => {
     fallar,
   );
 };
+
+export async function obtenerUltimaAntropometria(uid) {
+  if (!uid) return { peso: "", estatura: "" };
+  const [medicionesPorUserId, medicionesPorUsuarioId] = await Promise.all([
+    getDocs(query(collection(db, COLECCION_ANTROPOMETRIA), where("userId", "==", uid))),
+    getDocs(query(collection(db, COLECCION_ANTROPOMETRIA), where("usuarioId", "==", uid))),
+  ]);
+  const mediciones = new Map([
+    ...medicionesPorUserId.docs,
+    ...medicionesPorUsuarioId.docs,
+  ].map((documento) => [documento.id, { id: documento.id, ...documento.data() }]));
+  const ordenarPorFecha = (a, b) => {
+    const tiempo = (registro) => registro.fechaHoraIso
+      ? new Date(registro.fechaHoraIso).getTime()
+      : registro.creadoEn?.toDate?.().getTime()
+        || registro.actualizadoEn?.toDate?.().getTime()
+        || new Date(registro.fechaDia || registro.fecha || 0).getTime()
+        || 0;
+    return tiempo(b) - tiempo(a);
+  };
+  const anteriores = [...mediciones.values()].sort(ordenarPorFecha);
+  let peso = anteriores.map((registro) => numeroValido(registro.peso ?? registro.pesoKg))
+    .find((valor) => valor !== null && valor > 0);
+  let estatura = anteriores.map((registro) => {
+    const centimetros = numeroValido(registro.estaturaCm ?? registro.alturaCm);
+    if (centimetros !== null && centimetros > 0) return centimetros;
+    const valor = numeroValido(registro.estatura ?? registro.altura);
+    return valor !== null && valor > 0 ? valor : null;
+  }).find((valor) => valor !== null);
+
+  if (peso === undefined || peso === null || estatura === undefined || estatura === null) {
+    const [citasPorUserId, citasPorUsuarioId] = await Promise.all([
+      getDocs(query(collection(db, COLECCION_CITAS), where("userId", "==", uid))),
+      getDocs(query(collection(db, COLECCION_CITAS), where("usuarioId", "==", uid))),
+    ]);
+    const citas = new Map([
+      ...citasPorUserId.docs,
+      ...citasPorUsuarioId.docs,
+    ].map((documento) => [documento.id, { id: documento.id, ...documento.data() }]));
+    const citasAnteriores = [...citas.values()].sort(ordenarPorFecha);
+    if (peso === undefined || peso === null) {
+      peso = citasAnteriores.map((registro) => numeroValido(registro.peso ?? registro.pesoKg))
+        .find((valor) => valor !== null && valor > 0) ?? null;
+    }
+    if (estatura === undefined || estatura === null) {
+      estatura = citasAnteriores.map((registro) => {
+        const centimetros = numeroValido(registro.estaturaCm ?? registro.alturaCm);
+        if (centimetros !== null && centimetros > 0) return centimetros;
+        const valor = numeroValido(registro.estatura ?? registro.altura);
+        return valor !== null && valor > 0 ? valor : null;
+      }).find((valor) => valor !== null) ?? null;
+    }
+  }
+  return {
+    peso: peso === null || peso === undefined ? "" : String(peso),
+    estatura: estatura === null || estatura === undefined ? "" : String(estatura),
+  };
+}
 
 export async function guardarEspecialista(especialista, id = null) {
   const datos = {
@@ -440,6 +502,62 @@ export async function obtenerCitaPorId(citaId) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
+export async function aceptarHorarioPropuesto(citaId, uid) {
+  if (!citaId || !uid) throw new Error("No se pudo identificar la cita o al ciudadano.");
+  const citaRef = doc(db, COLECCION_CITAS, citaId);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(citaRef);
+    if (!snapshot.exists()) throw new Error("La cita ya no existe.");
+    const cita = snapshot.data();
+    if ((cita.usuarioId || cita.userId) !== uid) throw new Error("No tienes permiso para responder esta cita.");
+    if (normalizarTexto(cita.estado) !== "en revision") {
+      throw new Error("La cita ya no está esperando una respuesta.");
+    }
+
+    const fechaConfirmada = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha || "";
+    const horaConfirmada = cita.horaConfirmada || cita.horaAsignada || cita.horaCita || "";
+    const historial = [
+      ...historialComoLista(cita.historial),
+      {
+        estado: "Confirmada",
+        observacion: "El paciente aceptó el horario propuesto por el Centro de Salud.",
+        fecha: new Date().toISOString(),
+        tipoEvento: "aceptacion_horario_ciudadana",
+        responsableUid: uid,
+        responsableCargo: "Ciudadano",
+      },
+    ];
+    transaction.update(citaRef, {
+      estado: "Confirmada",
+      ...(fechaConfirmada ? {
+        fechaConfirmada,
+        fechaAsignada: fechaConfirmada,
+        fechaCita: fechaConfirmada,
+      } : {}),
+      ...(horaConfirmada ? {
+        horaConfirmada,
+        horaAsignada: horaConfirmada,
+        horaCita: horaConfirmada,
+      } : {}),
+      actualizadoEn: serverTimestamp(),
+      historial,
+    });
+  });
+}
+
+export async function eliminarCitaEnRevision(citaId, uid) {
+  if (!citaId || !uid) throw new Error("No se pudo identificar la cita o al ciudadano.");
+  const citaRef = doc(db, COLECCION_CITAS, citaId);
+  const snapshot = await getDoc(citaRef);
+  if (!snapshot.exists()) throw new Error("La cita ya no existe.");
+  const cita = snapshot.data();
+  if ((cita.usuarioId || cita.userId) !== uid) throw new Error("No tienes permiso para eliminar esta cita.");
+  if (normalizarTexto(cita.estado) !== "en revision") {
+    throw new Error("Solo puedes eliminar una cita que esté En Revisión.");
+  }
+  await deleteDoc(citaRef);
+}
+
 export async function guardarCita(uid, payload, citaId = null) {
   const nombre = String(payload.nombrePaciente || "").trim();
   const motivo = String(payload.motivo || "").trim();
@@ -574,11 +692,143 @@ export async function cancelarCita(citaId, motivoCancelacion = "", uid) {
   });
 }
 
-export async function reprogramarCita(citaId, horarioId, uid) {
-  void citaId;
-  void horarioId;
-  void uid;
-  throw new Error("Las citas confirmadas no se pueden reprogramar desde el perfil ciudadano.");
+export async function reprogramarCita(citaId, fecha, hora, uid) {
+  const fechaNueva = String(fecha || "").trim();
+  const horaNueva = String(hora || "").trim();
+  const fechaInterpretada = new Date(`${fechaNueva}T00:00:00Z`);
+  if (!uid || !/^\d{4}-\d{2}-\d{2}$/.test(fechaNueva) || fechaNueva < fechaHoyCR()
+    || Number.isNaN(fechaInterpretada.getTime()) || fechaInterpretada.toISOString().slice(0, 10) !== fechaNueva
+    || !/^\d{2}:\d{2}$/.test(horaNueva) || !["00", "30"].includes(horaNueva.slice(3))) {
+    throw new Error("Selecciona una fecha futura y una franja horaria válida.");
+  }
+  const minutos = Number(horaNueva.slice(0, 2)) * 60 + Number(horaNueva.slice(3));
+  if (minutos < 7 * 60 || minutos > 16 * 60) {
+    throw new Error("La franja debe estar entre las 07:00 y las 16:00.");
+  }
+  const horaHasta = `${String(Math.floor((minutos + 30) / 60)).padStart(2, "0")}:${String((minutos + 30) % 60).padStart(2, "0")}`;
+  const citaRef = doc(db, COLECCION_CITAS, citaId);
+  return runTransaction(db, async (transaction) => {
+    const citaSnapshot = await transaction.get(citaRef);
+    if (!citaSnapshot.exists()) throw new Error("La cita ya no está disponible.");
+    const cita = citaSnapshot.data();
+    if ((cita.usuarioId || cita.userId) !== uid) {
+      throw new Error("No tienes permiso para reagendar esta cita.");
+    }
+    if (!["Pendiente", "Confirmada"].includes(cita.estado)) {
+      throw new Error("Solo puedes reagendar citas Pendientes o Confirmadas.");
+    }
+    if (cita.estado === "Confirmada" && (minutos < 8 * 60 || minutos > 16 * 60 || minutos % 60 !== 0)) {
+      throw new Error("Las citas confirmadas solo pueden reagendarse en franjas disponibles de 08:00 a 16:00.");
+    }
+    if ((cita.fechaAsignada || cita.fechaCita || cita.fecha) === fechaNueva
+      && (cita.horaAsignada || cita.horaCita || cita.horaDesde) === horaNueva) {
+      throw new Error("Selecciona una fecha u hora diferente para reagendar.");
+    }
+
+    let agendaDestino = null;
+    let agendaAnterior = null;
+    if (cita.estado === "Confirmada") {
+      const doctorId = cita.doctorAsignadoId || cita.asignadoAUid || "";
+      if (!doctorId) throw new Error("La cita confirmada no tiene un especialista asignado.");
+      const agendaDestinoId = `${doctorId}_${fechaNueva}_${horaNueva.replace(":", "")}`;
+      const agendaDestinoRef = doc(db, "agenda_medica", agendaDestinoId);
+      const agendaAnteriorId = cita.agendaMedicaId
+        || `${doctorId}_${cita.fechaAsignada || cita.fechaCita || cita.fecha}_${String(cita.horaAsignada || cita.horaCita || "").replace(":", "")}`;
+      const agendaAnteriorRef = agendaAnteriorId && agendaAnteriorId !== agendaDestinoId
+        ? doc(db, "agenda_medica", agendaAnteriorId)
+        : null;
+      const [citasDoctor, citasAsignadas, agendaDestinoSnapshot, agendaAnteriorSnapshot] = await Promise.all([
+        transaction.get(query(collection(db, COLECCION_CITAS), where("doctorAsignadoId", "==", doctorId))),
+        transaction.get(query(collection(db, COLECCION_CITAS), where("asignadoAUid", "==", doctorId))),
+        transaction.get(agendaDestinoRef),
+        agendaAnteriorRef ? transaction.get(agendaAnteriorRef) : Promise.resolve(null),
+      ]);
+      const citasDelDoctor = new Map([
+        ...citasDoctor.docs,
+        ...citasAsignadas.docs,
+      ].map((documento) => [documento.id, documento]));
+      const estadosOcupados = new Set(["en revision", "confirmada", "atendida por especialista"]);
+      const compromisoExistente = [...citasDelDoctor.values()].some((documento) => {
+        if (documento.id === citaId) return false;
+        const otra = documento.data();
+        return estadosOcupados.has(normalizarTexto(otra.estado))
+          && (otra.fechaAsignada || otra.fechaCita || otra.fecha) === fechaNueva
+          && (otra.horaAsignada || otra.horaCita) === horaNueva;
+      });
+      if (compromisoExistente) {
+        throw new Error("El especialista ya tiene otra cita en esa fecha y hora.");
+      }
+      if (agendaDestinoSnapshot.exists()) {
+        const agenda = agendaDestinoSnapshot.data();
+        if (agenda.citaId !== citaId && agenda.activo !== false
+          && estadosOcupados.has(normalizarTexto(agenda.estado))) {
+          throw new Error("La franja ya está ocupada en la agenda del especialista.");
+        }
+      }
+      agendaDestino = {
+        id: agendaDestinoId,
+        ref: agendaDestinoRef,
+        existe: agendaDestinoSnapshot.exists(),
+        doctorId,
+      };
+      if (agendaAnteriorRef && agendaAnteriorSnapshot?.exists()) {
+        agendaAnterior = agendaAnteriorRef;
+      }
+    }
+
+    const anteriorFecha = cita.fechaAsignada || cita.fechaCita || cita.fecha || "sin fecha";
+    const anteriorHora = cita.horaAsignada || cita.horaCita || cita.horaDesde || "sin hora";
+    const movimiento = {
+      estado: cita.estado,
+      observacion: `Cita reagendada de ${anteriorFecha} ${anteriorHora} a ${fechaNueva} ${horaNueva}.`,
+      fecha: new Date().toISOString(),
+      tipoEvento: "reagendamiento_ciudadano",
+      responsableUid: uid,
+      responsableNombre: cita.usuarioNombre || cita.nombrePaciente || "",
+      responsableCorreo: cita.usuarioCorreo || cita.correo || "",
+    };
+    const actualizacion = {
+      fecha: fechaNueva,
+      fechaCita: fechaNueva,
+      actualizadoEn: serverTimestamp(),
+      historial: [...historialComoLista(cita.historial), movimiento],
+    };
+    if (cita.estado === "Pendiente") {
+      actualizacion.horaDesde = horaNueva;
+      actualizacion.horaHasta = horaHasta;
+      actualizacion.disponibilidadPaciente = `${horaNueva} - ${horaHasta}`;
+    } else {
+      actualizacion.fechaAsignada = fechaNueva;
+      actualizacion.horaAsignada = horaNueva;
+      actualizacion.horaCita = horaNueva;
+      actualizacion.agendaMedicaId = agendaDestino.id;
+    }
+    transaction.update(citaRef, actualizacion);
+    if (agendaDestino) {
+      transaction.set(agendaDestino.ref, {
+        citaId,
+        doctorId: agendaDestino.doctorId,
+        doctorNombre: cita.doctorAsignadoNombre || cita.doctorAsignado || "",
+        especialidad: cita.doctorEspecialidad || "",
+        pacienteUid: uid,
+        pacienteNombre: cita.usuarioNombre || cita.nombrePaciente || "",
+        tipoConsulta: cita.tipoConsulta || cita.area || "Nutrición",
+        fecha: fechaNueva,
+        hora: horaNueva,
+        estado: "Confirmada",
+        activo: true,
+        actualizadoEn: serverTimestamp(),
+        ...(!agendaDestino.existe ? { creadoEn: serverTimestamp() } : {}),
+      }, { merge: true });
+    }
+    if (agendaAnterior) {
+      transaction.set(agendaAnterior, {
+        activo: false,
+        estado: "Reagendada",
+        actualizadoEn: serverTimestamp(),
+      }, { merge: true });
+    }
+  });
 }
 
 export async function expirarCitasVencidas() {
@@ -638,7 +888,10 @@ export async function guardarAntropometria({
   doctorAsignado, doctorAsignadoId, doctorAsignadoNombre, citaId = "",
 }) {
   const pesoKg = numeroValido(peso);
-  const alturaCm = numeroValido(estaturaCm);
+  const estaturaIngresada = numeroValido(estaturaCm);
+  const alturaCm = estaturaIngresada === null
+    ? null
+    : estaturaIngresada < 3 ? estaturaIngresada * 100 : estaturaIngresada;
   if (!userId || pesoKg === null || pesoKg < 20 || pesoKg > 350) {
     throw new Error("Ingresa un peso entre 20 y 350 kg.");
   }
