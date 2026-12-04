@@ -51,6 +51,7 @@ const CONFIGURACION_ENTES = {
 const ADMIN_CASES_PER_PAGE = 6;
 const ADMIN_AUDIT_PER_PAGE = 8;
 const ADMIN_STAFF_PER_PAGE = 5;
+const ADMIN_CLOSED_CITATIONS_PER_PAGE = 5;
 const HORAS_AGENDA = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
 const MEDICAMENTOS_CCSS_REFERENCIA = [
   "Acetaminofén",
@@ -4362,9 +4363,11 @@ function CitaStepperAdministrativo({ cita }) {
 
 function CitasPorAsignarPanel({ citas, doctores, responsable }) {
   const [seleccionada, setSeleccionada] = useState(null);
+  const [expedienteLectura, setExpedienteLectura] = useState(null);
   const [pagina, setPagina] = useState(1);
+  const [paginaCerradas, setPaginaCerradas] = useState(1);
   const [aviso, setAviso] = useState("");
-  const [estadoFiltro, setEstadoFiltro] = useState("todos");
+  const [estadoFiltro, setEstadoFiltro] = useState("activas");
   const [prioridadFiltro, setPrioridadFiltro] = useState("todas");
   const [asignacionFiltro, setAsignacionFiltro] = useState("todos");
   const citasCerradas = citas.registros.filter((cita) =>
@@ -4372,14 +4375,17 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
   const citasVisibles = citas.registros.filter((cita) =>
     !["cancelada", "rechazada", "finalizada"].includes(normalizarTexto(cita.estado)));
   const pendientesCount = citasVisibles.filter((cita) => normalizarTexto(cita.estado) === "pendiente").length;
-  const estadosDisponibles = [...new Set(citas.registros.map((cita) => cita.estado).filter(Boolean))].sort();
   const contarEstado = (estadoContado) => citas.registros.filter((cita) =>
     normalizarTexto(cita.estado) === normalizarTexto(estadoContado)).length;
-  const pendientes = citasVisibles.filter((cita) =>
-    (!estadoFiltro || estadoFiltro === "todos" || normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro))
-    && (prioridadFiltro === "todas" || prioridadDe(cita) === prioridadFiltro)
-    && (asignacionFiltro === "todos"
-      || (asignacionFiltro === "sin_asignar" ? !cita.asignadoAUid : (cita.asignadoAUid || cita.doctorAsignadoId) === asignacionFiltro)),
+  const coincidePrioridad = (cita) => prioridadFiltro === "todas" || prioridadDe(cita) === prioridadFiltro;
+  const coincideEspecialista = (cita) => asignacionFiltro === "todos"
+    || (asignacionFiltro === "sin_asignar"
+      ? !(cita.asignadoAUid || cita.doctorAsignadoId)
+      : (cita.doctorAsignadoId || cita.asignadoAUid) === asignacionFiltro);
+  const citasActivasFiltradas = citasVisibles.filter((cita) =>
+    (estadoFiltro === "activas" || normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro))
+    && coincidePrioridad(cita)
+    && coincideEspecialista(cita),
   ).sort((a, b) => {
     const prioridad = rangoPrioridad(a) - rangoPrioridad(b);
     if (prioridad) return prioridad;
@@ -4390,17 +4396,24 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
     };
     return fechaHora(a).localeCompare(fechaHora(b));
   });
-  const citasCerradasFiltradas = citasCerradas.filter((cita) =>
-    !estadoFiltro || estadoFiltro === "todos" || normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro));
-  const paginas = Math.max(1, Math.ceil(pendientes.length / ADMIN_CASES_PER_PAGE));
+  const citasCerradasFiltradas = estadoFiltro === "cerradas" ? citasCerradas.filter((cita) =>
+    coincidePrioridad(cita) && coincideEspecialista(cita)) : [];
+  const paginas = Math.max(1, Math.ceil(citasActivasFiltradas.length / ADMIN_CASES_PER_PAGE));
   const paginaVisible = Math.min(pagina, paginas);
-  const citasPagina = pendientes.slice(
+  const citasPagina = citasActivasFiltradas.slice(
     (paginaVisible - 1) * ADMIN_CASES_PER_PAGE,
     paginaVisible * ADMIN_CASES_PER_PAGE,
+  );
+  const paginasCerradas = Math.max(1, Math.ceil(citasCerradasFiltradas.length / ADMIN_CLOSED_CITATIONS_PER_PAGE));
+  const paginaCerradasVisible = Math.min(paginaCerradas, paginasCerradas);
+  const citasCerradasPagina = citasCerradasFiltradas.slice(
+    (paginaCerradasVisible - 1) * ADMIN_CLOSED_CITATIONS_PER_PAGE,
+    paginaCerradasVisible * ADMIN_CLOSED_CITATIONS_PER_PAGE,
   );
 
   useEffect(() => {
     setPagina(1);
+    setPaginaCerradas(1);
   }, [citasVisibles.length, estadoFiltro, prioridadFiltro, asignacionFiltro]);
 
   useEffect(() => {
@@ -4413,7 +4426,8 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
 
   useEffect(() => {
     if (pagina > paginas) setPagina(paginas);
-  }, [pagina, paginas]);
+    if (paginaCerradas > paginasCerradas) setPaginaCerradas(paginasCerradas);
+  }, [pagina, paginaCerradas, paginas, paginasCerradas]);
 
   return (
     <section className="admin-card admin-health-panel">
@@ -4425,151 +4439,168 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
         <strong className="admin-state is-pendientes">{pendientesCount} pendientes</strong>
       </div>
       {aviso && <p className="admin-success" role="status">{aviso}</p>}
-      <div className="admin-queue-tabs" aria-label="Filtros rápidos de citas">
-        <button
-          type="button"
-          className={`admin-queue-tab${estadoFiltro === "todos" ? " is-active" : ""}`}
-          onClick={() => setEstadoFiltro("todos")}
-        >
-          Todas <b>{citasVisibles.length}</b>
-        </button>
-        <button
-          type="button"
-          className={`admin-queue-tab${estadoFiltro === "Pendiente" ? " is-active" : ""}`}
-          onClick={() => setEstadoFiltro("Pendiente")}
-        >
-          Pendientes <b>{pendientesCount}</b>
-        </button>
-        <button
-          type="button"
-          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "en revision" ? " is-active" : ""}`}
-          onClick={() => setEstadoFiltro("En Revisión")}
-        >
-          En Revisión <b>{contarEstado("En Revisión")}</b>
-        </button>
-        <button
-          type="button"
-          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "confirmada" ? " is-active" : ""}`}
-          onClick={() => setEstadoFiltro("Confirmada")}
-        >
-          Confirmadas <b>{contarEstado("Confirmada")}</b>
-        </button>
-        <button
-          type="button"
-          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "atendida por especialista" ? " is-active" : ""}`}
-          onClick={() => setEstadoFiltro("Atendida por Especialista")}
-        >
-          Atendidas por especialista <b>{contarEstado("Atendida por Especialista")}</b>
-        </button>
-        <button
-          type="button"
-          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "finalizada" ? " is-active" : ""}`}
-          onClick={() => setEstadoFiltro("Finalizada")}
-        >
-          Finalizadas <b>{contarEstado("Finalizada")}</b>
-        </button>
+      <div className="admin-queue-filterbar">
+        <div className="admin-queue-tabs" aria-label="Filtros rápidos de citas">
+          <button
+            type="button"
+            className={`admin-queue-tab${estadoFiltro === "activas" ? " is-active" : ""}`}
+            onClick={() => setEstadoFiltro("activas")}
+          >
+            Activas <b>{citasVisibles.length}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-queue-tab${estadoFiltro === "Pendiente" ? " is-active" : ""}`}
+            onClick={() => setEstadoFiltro("Pendiente")}
+          >
+            Pendientes <b>{pendientesCount}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "en revision" ? " is-active" : ""}`}
+            onClick={() => setEstadoFiltro("En Revisión")}
+          >
+            En Revisión <b>{contarEstado("En Revisión")}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "confirmada" ? " is-active" : ""}`}
+            onClick={() => setEstadoFiltro("Confirmada")}
+          >
+            Confirmadas <b>{contarEstado("Confirmada")}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "atendida por especialista" ? " is-active" : ""}`}
+            onClick={() => setEstadoFiltro("Atendida por Especialista")}
+          >
+            Atendidas <b>{contarEstado("Atendida por Especialista")}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-queue-tab${estadoFiltro === "cerradas" ? " is-active" : ""}`}
+            onClick={() => setEstadoFiltro("cerradas")}
+          >
+            Finalizadas / Cerradas <b>{citasCerradas.length}</b>
+          </button>
+        </div>
+        <div className="admin-appointment-filters">
+          <label className="admin-priority-filter">
+            <span>Prioridad</span>
+            <select value={prioridadFiltro} onChange={(event) => setPrioridadFiltro(event.target.value)}>
+              <option value="todas">Todas</option>
+              <option value="Alta">Alta</option>
+              <option value="Media">Media</option>
+              <option value="Normal">Normal</option>
+            </select>
+          </label>
+          <label className="admin-assignment-filter">
+            <span>Especialista</span>
+            <select value={asignacionFiltro} onChange={(event) => setAsignacionFiltro(event.target.value)}>
+              <option value="todos">Todos</option>
+              <option value="sin_asignar">Sin asignar</option>
+              {doctores.map((doctor) => <option value={doctor.id} key={doctor.id}>{doctor.nombre} · {doctor.cargoArea}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
-      <div className="admin-control-row admin-appointment-filters">
-        <label className="admin-assignment-filter">
-          <span>Estado</span>
-          <select value={estadoFiltro} onChange={(event) => setEstadoFiltro(event.target.value)}>
-            <option value="todos">Todos los estados</option>
-            {estadosDisponibles.map((estado) => <option value={estado} key={estado}>{estado}</option>)}
-          </select>
-        </label>
-        <label className="admin-priority-filter">
-          <span>Prioridad</span>
-          <select value={prioridadFiltro} onChange={(event) => setPrioridadFiltro(event.target.value)}>
-            <option value="todas">Todas</option>
-            <option value="Alta">Alta</option>
-            <option value="Media">Media</option>
-            <option value="Normal">Normal</option>
-          </select>
-        </label>
-        <label className="admin-assignment-filter">
-          <span>Asignación</span>
-          <select value={asignacionFiltro} onChange={(event) => setAsignacionFiltro(event.target.value)}>
-            <option value="todos">Todos</option>
-            <option value="sin_asignar">Sin asignar</option>
-            {doctores.map((doctor) => <option value={doctor.id} key={doctor.id}>{doctor.nombre} · {doctor.cargoArea}</option>)}
-          </select>
-        </label>
-      </div>
-      {citas.cargando ? <MensajeColeccion datos={citas} vacio="" />
-        : citas.error ? <MensajeColeccion datos={citas} vacio="" />
-          : citasPagina.length ? (
-            <div className="admin-pending-appointments admin-queue-appointments">
-              {citasPagina.map((cita) => (
-                <article className="admin-appointment-card admin-queue-appointment-card" key={cita.id}>
-                  <div className="admin-queue-appointment-content">
-                    <div className="admin-queue-appointment-header">
-                      <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
-                      <div className="admin-appointment-badges">
-                        <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
-                        <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
-                      </div>
-                    </div>
-                    <div className="admin-queue-appointment-body">
-                      <div>
-                        <strong>Consulta</strong>
+      {estadoFiltro !== "cerradas" && (
+        <>
+          {citas.cargando ? <MensajeColeccion datos={citas} vacio="" />
+            : citas.error ? <MensajeColeccion datos={citas} vacio="" />
+              : citasPagina.length ? (
+                <div className="admin-pending-appointments admin-queue-appointments">
+                  {citasPagina.map((cita) => (
+                    <article className="admin-appointment-card admin-queue-appointment-card" key={cita.id}>
+                      <div className="admin-queue-patient">
+                        <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
                         <span>{cita.tipoConsulta || "Consulta de salud"}</span>
-                        <span>{cita.motivo || cita.descripcion || "Sin motivo indicado."}</span>
+                        <span className="admin-queue-motive">{cita.motivo || cita.descripcion || "Sin motivo indicado."}</span>
                       </div>
-                      <div>
-                        <strong>Programación</strong>
+                      <div className="admin-queue-schedule">
+                        <strong>Horario</strong>
                         {(cita.fechaConfirmada || cita.fechaAsignada)
                           && (cita.horaConfirmada || cita.horaAsignada || cita.horaCita) ? (
                           <span>Confirmada: {cita.fechaConfirmada || cita.fechaAsignada} · {cita.horaConfirmada || cita.horaAsignada || cita.horaCita}</span>
                         ) : (
-                          <span>Solicitada: {cita.fecha || cita.fechaCita || "Fecha sin indicar"} · Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</span>
+                          <span>Solicitada: {cita.fecha || cita.fechaCita || "Fecha sin indicar"} · {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</span>
                         )}
                       </div>
-                      <div>
-                        <strong>Especialista</strong>
+                      <div className="admin-queue-specialist">
+                        <strong>Especialista asignado</strong>
                         {cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre ? (
                           <span className="admin-queue-appointment-doctor">{cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre}</span>
                         ) : (
                           <span className="admin-queue-appointment-unassigned">Pendiente de asignar</span>
                         )}
                       </div>
-                    </div>
-                  </div>
-                  <button type="button" className="admin-action-button admin-primary-action" onClick={() => setSeleccionada(cita)}>
-                    Gestionar Expediente
-                  </button>
-                </article>
-              ))}
-            </div>
-          ) : <p className="admin-status admin-empty-state">No hay citas que coincidan con los filtros.</p>}
-      <AdminPaginacion
-        pagina={paginaVisible}
-        paginas={paginas}
-        total={pendientes.length}
-        porPagina={ADMIN_CASES_PER_PAGE}
-        onChange={setPagina}
-        etiqueta="Paginación de citas y consultas"
-      />
-      {!citas.cargando && !citas.error && (
-        <section className="admin-health-section">
+                      <div className="admin-queue-actions">
+                        <div className="admin-appointment-badges">
+                          <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                          <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                        </div>
+                        <button type="button" className="admin-action-button admin-primary-action" onClick={() => setSeleccionada(cita)}>
+                          Gestionar Expediente
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="admin-status admin-empty-state">No hay citas que coincidan con los filtros.</p>}
+          <AdminPaginacion
+            pagina={paginaVisible}
+            paginas={paginas}
+            total={citasActivasFiltradas.length}
+            porPagina={ADMIN_CASES_PER_PAGE}
+            onChange={setPagina}
+            etiqueta="Paginación de citas y consultas"
+          />
+        </>
+      )}
+      {estadoFiltro === "cerradas" && citas.cargando && <MensajeColeccion datos={citas} vacio="" />}
+      {estadoFiltro === "cerradas" && citas.error && <MensajeColeccion datos={citas} vacio="" />}
+      {!citas.cargando && !citas.error && estadoFiltro === "cerradas" && (
+        <section className="admin-health-section admin-queue-closed-section">
           <h3>Citas Terminadas / Finalizadas</h3>
-          {citasCerradasFiltradas.length ? (
-            <div className="admin-pending-appointments">
-              {citasCerradasFiltradas.map((cita) => (
-                <article className="admin-appointment-card is-readonly" key={cita.id}>
-                  <div>
+          {citasCerradasPagina.length ? (
+            <div className="admin-pending-appointments admin-queue-appointments">
+              {citasCerradasPagina.map((cita) => (
+                <article className="admin-appointment-card admin-queue-appointment-card admin-queue-closed-card" key={cita.id}>
+                  <div className="admin-queue-patient">
                     <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
-                    <span>{cita.fechaAsignada || cita.fechaCita || cita.fecha || "Fecha sin indicar"} · {cita.horaAsignada || cita.horaCita || "—"}</span>
-                    <span>{cita.tipoConsulta || "Consulta"} · {cita.motivo || cita.descripcion || "Sin motivo indicado."}</span>
-                    <HistorialCitaAdministrativo cita={cita} />
+                    <span>{cita.tipoConsulta || cita.area || "Consulta de salud"}</span>
                   </div>
-                  <div className="admin-appointment-badges">
-                    <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
-                    <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                  <div className="admin-queue-schedule">
+                    <strong>Fecha y hora</strong>
+                    <span>{cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha || "Fecha sin indicar"} · {cita.horaConfirmada || cita.horaAsignada || cita.horaCita || "—"}</span>
+                  </div>
+                  <div className="admin-queue-specialist">
+                    <strong>Especialista asignado</strong>
+                    <span className={cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre ? "admin-queue-appointment-doctor" : "admin-queue-appointment-unassigned"}>
+                      {cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre || "Pendiente de asignar"}
+                    </span>
+                  </div>
+                  <div className="admin-queue-actions">
+                    <div className="admin-appointment-badges">
+                      <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                      <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                    </div>
+                    <button type="button" className="admin-action-button" onClick={() => setExpedienteLectura(cita)}>
+                      Ver Expediente
+                    </button>
                   </div>
                 </article>
               ))}
             </div>
-          ) : <p className="admin-status admin-empty-state">Aún no hay citas finalizadas o cerradas.</p>}
+          ) : <p className="admin-status admin-empty-state">No hay citas cerradas que coincidan con los filtros.</p>}
+          <AdminPaginacion
+            pagina={paginaCerradasVisible}
+            paginas={paginasCerradas}
+            total={citasCerradasFiltradas.length}
+            porPagina={ADMIN_CLOSED_CITATIONS_PER_PAGE}
+            onChange={setPaginaCerradas}
+            etiqueta="Paginación de citas cerradas"
+          />
         </section>
       )}
       {seleccionada && (
@@ -4580,7 +4611,62 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
           cerrar={() => setSeleccionada(null)}
         />
       )}
+      {expedienteLectura && (
+        <ExpedienteCitaLectura cita={expedienteLectura} cerrar={() => setExpedienteLectura(null)} />
+      )}
     </section>
+  );
+}
+
+function ExpedienteCitaLectura({ cita, cerrar }) {
+  const especialista = cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre || "Pendiente de asignar";
+  const historial = historialOrdenado(cita);
+  return (
+    <VentanaGestion titulo={`Expediente · ${cita.usuarioNombre || cita.nombrePaciente || "Paciente"}`} cerrar={cerrar} estado={cita.estado}>
+      <div className="admin-readonly-appointment-content">
+        <section className="admin-appointment-request">
+          <div className="admin-case-heading">
+            <h3>Resumen de la cita</h3>
+            <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+          </div>
+          <CitaStepperAdministrativo cita={cita} />
+          <dl className="admin-detail-grid">
+            <div><dt>Paciente</dt><dd>{cita.usuarioNombre || cita.nombrePaciente || "—"}</dd></div>
+            {(cita.usuarioCorreo || cita.correo) && <div><dt>Correo</dt><dd>{cita.usuarioCorreo || cita.correo}</dd></div>}
+            <div><dt>Tipo de consulta</dt><dd>{cita.tipoConsulta || cita.area || "—"}</dd></div>
+            <div><dt>Fecha y hora</dt><dd>{cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha || "—"} · {cita.horaConfirmada || cita.horaAsignada || cita.horaCita || "—"}</dd></div>
+            <div><dt>Especialista</dt><dd>{especialista}</dd></div>
+          </dl>
+          <p><strong>Motivo:</strong> {cita.motivo || cita.descripcion || "Sin motivo indicado."}</p>
+        </section>
+        <section className="admin-previous-observations" aria-label="Bitácora cronológica">
+          <h3>Bitácora cronológica</h3>
+          {historial.length ? (
+            <ol>
+              {historial.map((movimiento, indice) => {
+                const actor = responsableDe(cita, movimiento, "Centro de Salud Integral");
+                return (
+                  <li key={`${milisegundosDe(marcaTiempoDe(movimiento))}-${indice}`}>
+                    <strong>{movimiento.estado || "Movimiento"}</strong>
+                    <span>
+                      {mostrarFecha(marcaTiempoDe(movimiento))} · {actor.nombre}
+                      {actor.correo ? ` · ${actor.correo}` : ""}
+                      {actor.cargo ? ` · ${actor.cargo}` : ""}
+                    </span>
+                    {movimiento.observacion && <p>{movimiento.observacion}</p>}
+                    {movimiento.observacionPaciente && <p><strong>Mensaje al ciudadano:</strong> {movimiento.observacionPaciente}</p>}
+                    {movimiento.evidenciaUrl && <a href={movimiento.evidenciaUrl} target="_blank" rel="noreferrer">Ver evidencia</a>}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : <p className="admin-status">No hay movimientos registrados.</p>}
+        </section>
+      </div>
+      <div className="admin-modal-footer">
+        <button type="button" className="admin-action-button" onClick={cerrar}>Cerrar expediente</button>
+      </div>
+    </VentanaGestion>
   );
 }
 
