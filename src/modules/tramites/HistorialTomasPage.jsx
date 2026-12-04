@@ -32,6 +32,7 @@ function Historial({ uid }) {
   const tomadas = tomas.registros.filter((toma) => toma.estado === "Tomada").length;
   const omitidas = tomas.registros.filter((toma) => toma.estado === "Omitida").length;
   const evaluadas = tomadas + omitidas;
+  const porcentajeAdherencia = evaluadas ? Math.round(100 * tomadas / evaluadas) : 0;
   const rangoInvalido = filtros.desde && filtros.hasta && filtros.desde > filtros.hasta;
   const resultados = tomas.registros.filter((toma) =>
     (!filtros.estado || toma.estado === filtros.estado)
@@ -96,13 +97,32 @@ function Historial({ uid }) {
     }
   }
 
+  async function marcarTomada(toma) {
+    if (ocupado) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      await updateDoc(doc(db, coleccion, toma.id), {
+        estado: "Tomada",
+        actualizadoEn: serverTimestamp(),
+      });
+      setAviso({ texto: "Toma marcada como tomada." });
+    } catch {
+      setAviso({ error: true, texto: "No se pudo actualizar la toma. Vuelve a intentarlo." });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   return (
-    <section className="page-container tramites-page">
-      <header className="page-header">
-        <Link to="/medicamentos">Volver a Botiquín</Link>
-        <h1>Historial de tomas</h1>
-        <p>Registra y consulta las tomas de los medicamentos de tu botiquín.</p>
-        <div className="tramites-acciones">
+    <section className="page-container tramites-page tramites-historial-page">
+      <header className="page-header tramites-historial-header">
+        <Link to="/medicamentos" className="tramites-volver">Volver a Botiquín</Link>
+        <div className="tramites-tomas-heading">
+          <div>
+            <h1>Historial de tomas</h1>
+            <p>Registra y consulta las tomas de los medicamentos de tu botiquín.</p>
+          </div>
           <button type="button" className="btn-primary" disabled={ocupado || !medicamentos.registros.length}
             onClick={() => { setEdicion({}); setAviso(null); }}>Registrar toma</button>
         </div>
@@ -149,13 +169,24 @@ function Historial({ uid }) {
         {tomas.cargando && <p role="status">Cargando historial…</p>}
         {tomas.error && <p role="alert">No se pudo cargar el historial de tomas.</p>}
         {!tomas.cargando && !tomas.error && (
-          <p>{evaluadas
-            ? `${Math.round(100 * tomadas / evaluadas)} % · ${tomadas} tomadas de ${evaluadas} evaluadas`
-            : "Todavía no hay tomas tomadas u omitidas para calcular la adherencia."}</p>
+          <div className="tramites-adherencia-resumen" aria-label="Resumen de adherencia">
+            <div className="tramites-adherencia-metrica">
+              <span>Tomas cumplidas</span>
+              <strong>{tomadas}</strong>
+            </div>
+            <div className="tramites-adherencia-metrica">
+              <span>Tomas omitidas</span>
+              <strong>{omitidas}</strong>
+            </div>
+            <div className="tramites-adherencia-metrica">
+              <span>Adherencia</span>
+              <strong>{porcentajeAdherencia}%</strong>
+            </div>
+          </div>
         )}
       </section>
 
-      <section className="placeholder-card tramites-bloque">
+      <section className="placeholder-card tramites-bloque tramites-consulta-tomas">
         <h2>Consultar tomas</h2>
         <div className="tramites-filtros">
           <label>Estado
@@ -176,15 +207,26 @@ function Historial({ uid }) {
         {rangoInvalido && <p className="tramites-resultados" role="alert">La fecha inicial debe ser anterior o igual a la final.</p>}
         {!rangoInvalido && !tomas.cargando && !tomas.error && (
           resultados.length ? (
-            <div className="tramites-tabla">
+            <div className="tramites-tabla tramites-historial-table">
               <table className="data-table" aria-label="Tomas de medicamentos">
                 <thead><tr><th scope="col">Medicamento</th><th scope="col">Fecha</th><th scope="col">Hora</th>
                   <th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
                 <tbody>
                   {resultados.map((toma) => (
                     <tr key={toma.id}>
-                      <td>{nombre(toma)}</td><td>{toma.fecha}</td><td>{toma.hora}</td><td>{toma.estado}</td>
-                      <td><div className="tramites-acciones tramites-acciones-fila">
+                      <td data-label="Medicamento">{nombre(toma)}</td>
+                      <td data-label="Fecha">{toma.fecha}</td>
+                      <td data-label="Hora">{toma.hora}</td>
+                      <td data-label="Estado">
+                        <span className={`tramites-estado-toma is-${String(toma.estado || "Pendiente").toLowerCase()}`}>
+                          {toma.estado}
+                        </span>
+                      </td>
+                      <td data-label="Acciones"><div className="tramites-acciones tramites-acciones-fila">
+                        {toma.estado === "Pendiente" && (
+                          <button className="btn-secondary" disabled={ocupado} type="button"
+                            onClick={() => marcarTomada(toma)}>Marcar tomada</button>
+                        )}
                         <button className="btn-secondary" disabled={ocupado} type="button"
                           onClick={() => { setEdicion(toma); setAviso(null); }}>Editar</button>
                         <button className="btn-secondary" disabled={ocupado} type="button"

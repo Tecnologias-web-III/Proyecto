@@ -12,6 +12,7 @@ import {
 import "./nutricion.css";
 
 const PASOS_CITA = ["Solicitud Pendiente", "Cita Confirmada", "Consulta Finalizada"];
+const ESTADOS_CITA_ACTIVOS = new Set(["pendiente", "en revision", "confirmada", "atendida por especialista"]);
 const HORAS_REAGENDA = Array.from({ length: 19 }, (_, indice) => {
   const minutosDelDia = 7 * 60 + indice * 30;
   return `${String(Math.floor(minutosDelDia / 60)).padStart(2, "0")}:${String(minutosDelDia % 60).padStart(2, "0")}`;
@@ -46,6 +47,28 @@ function StepperCita({ cita }) {
       })}
     </ol>
   );
+}
+
+function notaSeguimientoPaciente(movimiento) {
+  return String(movimiento.observacionPaciente || movimiento.mensajePaciente || movimiento.indicacionesSeguimiento || "").trim();
+}
+
+function historialCronologicoPaciente(cita) {
+  const historial = Array.isArray(cita.historial)
+    ? cita.historial.slice()
+    : cita.historial && typeof cita.historial === "object" ? Object.values(cita.historial) : [];
+  historial.sort((a, b) => {
+    const tiempo = (movimiento) => movimiento.fecha?.toDate?.().getTime()
+      || new Date(movimiento.fecha || 0).getTime()
+      || 0;
+    return tiempo(a) - tiempo(b);
+  });
+  return historial.filter((movimiento, indice) => {
+    if (indice === 0) return true;
+    const anterior = historial[indice - 1];
+    return normalizarTexto(movimiento.estado) !== normalizarTexto(anterior.estado)
+      || notaSeguimientoPaciente(movimiento) !== notaSeguimientoPaciente(anterior);
+  });
 }
 
 export default function CitasListPage() {
@@ -102,7 +125,7 @@ export default function CitasListPage() {
     );
   }, [citas, estadoFiltro, busqueda]);
   const citasFinalizadas = filtradas
-    .filter((cita) => normalizarTexto(cita.estado) === "finalizada")
+    .filter((cita) => !ESTADOS_CITA_ACTIVOS.has(normalizarTexto(cita.estado)))
     .sort((a, b) => {
       const fechaOrden = (cita) => {
         const valor = cita.finalizadaEn || cita.fechaAsignada || cita.fechaCita || cita.fecha;
@@ -111,7 +134,7 @@ export default function CitasListPage() {
       };
       return fechaOrden(b) - fechaOrden(a);
     });
-  const citasEnSeguimiento = filtradas.filter((cita) => normalizarTexto(cita.estado) !== "finalizada");
+  const citasEnSeguimiento = filtradas.filter((cita) => ESTADOS_CITA_ACTIVOS.has(normalizarTexto(cita.estado)));
 
   const pendientes = citas.filter((c) => normalizarTexto(c.estado) === "pendiente").length;
   const completadas = citas.filter((c) => ["finalizada", "completada", "resuelta", "cerrada"].includes(normalizarTexto(c.estado))).length;
@@ -314,6 +337,7 @@ export default function CitasListPage() {
               const enRevision = norm === "en revision";
               const fechaAtencion = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha;
               const horaAtencion = cita.horaConfirmada || cita.horaAsignada || cita.horaCita;
+              const fechaSolicitada = cita.fechaSolicitada || cita.fechaCita || cita.fecha;
               const mensajeAdministrador = cita.mensajePaciente || cita.observacionPaciente || cita.indicacionesSeguimiento;
               const mapa = urlsMapa(cita.latitud, cita.longitud);
               const verMapa = mapaId === cita.id;
@@ -321,10 +345,7 @@ export default function CitasListPage() {
                 <article className="placeholder-card nutricion-cita-card" key={cita.id}>
                   <div className="nutricion-cita-top">
                     <div>
-                      <h3>{pendiente
-                        ? "Pendiente de asignación"
-                        : cita.doctorAsignadoNombre || cita.doctorAsignado || "Especialista por asignar"}</h3>
-                      <small className="text-muted">{formatearFechaCita(fechaAtencion, horaAtencion)}</small>
+                      <h3>Seguimiento de cita</h3>
                     </div>
                     <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>
                       {enRevision ? "En Revisión" : pendiente ? "Pendiente de asignación" : cita.estado || "Pendiente"}
@@ -334,23 +355,25 @@ export default function CitasListPage() {
                   <span className={`nutricion-priority is-${normalizarTexto(cita.prioridad || "Normal")}`}>
                     Prioridad: {cita.prioridad || "Normal"}
                   </span>
-                  <div className="nutricion-cita-meta">
-                    <p><strong>Paciente:</strong> {cita.nombrePaciente || "—"}</p>
-                    <p><strong>Tipo de consulta:</strong> {cita.tipoConsulta || cita.area || "Nutrición"}</p>
-                    {pendiente ? (
-                      <>
-                        <p><strong>Fecha deseada:</strong> {cita.fecha || cita.fechaCita || "—"}</p>
-                        <p><strong>Disponibilidad:</strong> Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</p>
-                      </>
-                    ) : (
-                      <>
-                        <p><strong>Fecha confirmada:</strong> {fechaAtencion || "—"}</p>
-                        <p><strong>Hora exacta de atención:</strong> {horaAtencion || "Pendiente"}</p>
-                        <p><strong>Especialista asignado:</strong> {cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente"}</p>
-                      </>
-                    )}
-                    <p><strong>Motivo:</strong> {cita.motivo || cita.descripcion || "—"}</p>
-                    {cita.clinica && <p><strong>Clínica:</strong> {cita.clinica}</p>}
+                  <div className="nutricion-cita-data">
+                    <div><strong>Paciente</strong><span>{cita.nombrePaciente || "—"}</span></div>
+                    <div>
+                      <strong>Consulta</strong>
+                      <span>{cita.tipoConsulta || cita.area || "Nutrición"}</span>
+                      {(cita.motivo || cita.descripcion) && <small>{cita.motivo || cita.descripcion}</small>}
+                    </div>
+                    <div className={enRevision ? "nutricion-cita-proposed-time" : undefined}>
+                      <strong>Fecha y hora</strong>
+                      <span>{pendiente
+                        ? formatearFechaCita(fechaSolicitada)
+                        : formatearFechaCita(fechaAtencion, horaAtencion)}</span>
+                      {pendiente && <small>Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</small>}
+                    </div>
+                    <div>
+                      <strong>Especialista</strong>
+                      <span>{cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente de asignar"}</span>
+                      {cita.clinica && <small>{cita.clinica}</small>}
+                    </div>
                   </div>
                   {(cita.fotoURL || cita.imagenUrl) && (
                     <img src={cita.fotoURL || cita.imagenUrl} alt={cita.tipoFoto || "Fotografía"} className="nutricion-thumb" />
@@ -359,9 +382,6 @@ export default function CitasListPage() {
                     <div className="nutricion-feedback" role="status">
                       <strong>Respuesta requerida: propuesta del Centro de Salud</strong>
                       <p>{mensajeAdministrador || "El Centro de Salud revisó tu solicitud y propone confirmar el horario indicado."}</p>
-                      {fechaAtencion && <p><strong>Fecha propuesta:</strong> {fechaAtencion}</p>}
-                      {horaAtencion && <p><strong>Hora propuesta:</strong> {horaAtencion}</p>}
-                      {!fechaAtencion && !horaAtencion && <p>El horario propuesto no incluye una fecha u hora específicas.</p>}
                     </div>
                   )}
                   {!enRevision && mensajeAdministrador && (
@@ -443,40 +463,46 @@ export default function CitasListPage() {
 
       <section className="placeholder-card nutricion-section">
         <div className="nutricion-card-head">
-          <h2>Citas Terminadas / Finalizadas</h2>
+          <h2>Citas Terminadas / Historial</h2>
           <span className="text-muted">{citasFinalizadas.length} {citasFinalizadas.length === 1 ? "cita" : "citas"}</span>
         </div>
         {cargando && <p role="status">Cargando citas finalizadas…</p>}
-        {errorCarga && <div className="alert-error" role="alert">No se pudieron cargar las citas finalizadas.</div>}
+        {errorCarga && <div className="alert-error" role="alert">No se pudo cargar el historial de citas.</div>}
         {!cargando && !errorCarga && !citasFinalizadas.length && (
-          <div className="nutricion-empty">No tienes citas finalizadas que coincidan con los filtros.</div>
+          <div className="nutricion-empty">No tienes citas terminadas o cerradas que coincidan con los filtros.</div>
         )}
         {!cargando && !errorCarga && citasFinalizadas.length > 0 && (
           <div className="nutricion-citas-grid nutricion-citas-grid-finalizadas">
             {citasFinalizadas.map((cita) => {
-              const historial = Array.isArray(cita.historial)
-                ? cita.historial.slice()
-                : cita.historial && typeof cita.historial === "object" ? Object.values(cita.historial) : [];
-              historial.sort((a, b) => {
-                const tiempo = (movimiento) => movimiento.fecha?.toDate?.().getTime()
-                  || new Date(movimiento.fecha || 0).getTime()
-                  || 0;
-                return tiempo(a) - tiempo(b);
-              });
+              const historial = historialCronologicoPaciente(cita);
+              const fechaAtencion = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha;
+              const horaAtencion = cita.horaConfirmada || cita.horaAsignada || cita.horaCita;
+              const notaFinal = cita.motivo || cita.descripcion;
               return (
                 <article className="placeholder-card nutricion-cita-card" key={cita.id}>
                   <div className="nutricion-cita-top">
                     <div>
-                      <h3>{cita.doctorAsignadoNombre || cita.doctorAsignado || "Consulta finalizada"}</h3>
-                      <small className="text-muted">{formatearFechaCita(cita.fechaAsignada || cita.fechaCita || cita.fecha, cita.horaAsignada || cita.horaCita)}</small>
+                      <h3>Historial de cita</h3>
                     </div>
-                    <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>Finalizada</span>
+                    <span className={`nutricion-badge ${claseEstadoCita(cita.estado)}`}>{cita.estado || "Cerrada"}</span>
                   </div>
                   <StepperCita cita={cita} />
-                  <div className="nutricion-cita-meta">
-                    <p><strong>Tipo de consulta:</strong> {cita.tipoConsulta || cita.area || "Nutrición"}</p>
-                    <p><strong>Especialista:</strong> {cita.doctorAsignadoNombre || cita.doctorAsignado || "—"}</p>
-                    <p><strong>Motivo:</strong> {cita.motivo || cita.descripcion || "—"}</p>
+                  <div className="nutricion-cita-data">
+                    <div><strong>Paciente</strong><span>{cita.nombrePaciente || "—"}</span></div>
+                    <div>
+                      <strong>Consulta</strong>
+                      <span>{cita.tipoConsulta || cita.area || "Nutrición"}</span>
+                      {notaFinal && <small>{notaFinal}</small>}
+                    </div>
+                    <div>
+                      <strong>Fecha y hora</strong>
+                      <span>{formatearFechaCita(fechaAtencion, horaAtencion)}</span>
+                    </div>
+                    <div>
+                      <strong>Especialista</strong>
+                      <span>{cita.doctorAsignadoNombre || cita.doctorAsignado || "—"}</span>
+                      {cita.clinica && <small>{cita.clinica}</small>}
+                    </div>
                   </div>
                   {historial.length > 0 && (
                     <div className="nutricion-feedback nutricion-finalized-history">
@@ -484,8 +510,8 @@ export default function CitasListPage() {
                       {historial.map((movimiento, indice) => (
                         <p key={`${movimiento.fecha || movimiento.estado}-${indice}`}>
                           <strong>{movimiento.estado || "Movimiento"}</strong>
-                          {(movimiento.observacionPaciente || movimiento.mensajePaciente || movimiento.indicacionesSeguimiento)
-                            ? ` · Seguimiento: ${movimiento.observacionPaciente || movimiento.mensajePaciente || movimiento.indicacionesSeguimiento}`
+                          {notaSeguimientoPaciente(movimiento)
+                            ? ` · Seguimiento: ${notaSeguimientoPaciente(movimiento)}`
                             : ""}
                         </p>
                       ))}

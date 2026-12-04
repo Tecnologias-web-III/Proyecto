@@ -560,3 +560,76 @@
     grid-column: auto;
   }
 }
+
+.nutricion-page .nutricion-citas-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: stretch;
+  gap: 1.25rem;
+}
+
+.nutricion-page .nutricion-citas-grid-finalizadas {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  justify-content: stretch;
+}
+
+.nutricion-page .nutricion-cita-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.nutricion-page .nutricion-cita-data {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.nutricion-page .nutricion-cita-data > div {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.22rem;
+  overflow-wrap: anywhere;
+}
+
+.nutricion-page .nutricion-cita-data > div > strong {
+  color: #114b72;
+  font-size: 0.78rem;
+}
+
+.nutricion-page .nutricion-cita-data > div > span,
+.nutricion-page .nutricion-cita-data > div > small {
+  min-width: 0;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.nutricion-page .nutricion-cita-data > div > small {
+  font-size: 0.78rem;
+}
+
+.nutricion-page .nutricion-cita-proposed-time {
+  padding: 0.5rem;
+  border: 1px solid #137a6b;
+  border-radius: 8px;
+  background: #eef3f7;
+}
+
+.nutricion-page .nutricion-finalized-history {
+  max-height: 150px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.nutricion-page .nutricion-cita-card > .nutricion-actions {
+  margin-top: auto;
+}
+
+@media (max-width: 420px) {
+  .nutricion-page .nutricion-cita-data {
+    gap: 0.55rem;
+  }
+}
