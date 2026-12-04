@@ -717,70 +717,31 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
     if (!["Pendiente", "Confirmada"].includes(cita.estado)) {
       throw new Error("Solo puedes reagendar citas Pendientes o Confirmadas.");
     }
-    if (cita.estado === "Confirmada" && (minutos < 8 * 60 || minutos > 16 * 60 || minutos % 60 !== 0)) {
-      throw new Error("Las citas confirmadas solo pueden reagendarse en franjas disponibles de 08:00 a 16:00.");
-    }
     if ((cita.fechaAsignada || cita.fechaCita || cita.fecha) === fechaNueva
       && (cita.horaAsignada || cita.horaCita || cita.horaDesde) === horaNueva) {
       throw new Error("Selecciona una fecha u hora diferente para reagendar.");
     }
 
-    let agendaDestino = null;
     let agendaAnterior = null;
-    if (cita.estado === "Confirmada") {
-      const doctorId = cita.doctorAsignadoId || cita.asignadoAUid || "";
-      if (!doctorId) throw new Error("La cita confirmada no tiene un especialista asignado.");
-      const agendaDestinoId = `${doctorId}_${fechaNueva}_${horaNueva.replace(":", "")}`;
-      const agendaDestinoRef = doc(db, "agenda_medica", agendaDestinoId);
-      const agendaAnteriorId = cita.agendaMedicaId
-        || `${doctorId}_${cita.fechaAsignada || cita.fechaCita || cita.fecha}_${String(cita.horaAsignada || cita.horaCita || "").replace(":", "")}`;
-      const agendaAnteriorRef = agendaAnteriorId && agendaAnteriorId !== agendaDestinoId
-        ? doc(db, "agenda_medica", agendaAnteriorId)
-        : null;
-      const [citasDoctor, citasAsignadas, agendaDestinoSnapshot, agendaAnteriorSnapshot] = await Promise.all([
-        transaction.get(query(collection(db, COLECCION_CITAS), where("doctorAsignadoId", "==", doctorId))),
-        transaction.get(query(collection(db, COLECCION_CITAS), where("asignadoAUid", "==", doctorId))),
-        transaction.get(agendaDestinoRef),
-        agendaAnteriorRef ? transaction.get(agendaAnteriorRef) : Promise.resolve(null),
-      ]);
-      const citasDelDoctor = new Map([
-        ...citasDoctor.docs,
-        ...citasAsignadas.docs,
-      ].map((documento) => [documento.id, documento]));
-      const estadosOcupados = new Set(["en revision", "confirmada", "atendida por especialista"]);
-      const compromisoExistente = [...citasDelDoctor.values()].some((documento) => {
-        if (documento.id === citaId) return false;
-        const otra = documento.data();
-        return estadosOcupados.has(normalizarTexto(otra.estado))
-          && (otra.fechaAsignada || otra.fechaCita || otra.fecha) === fechaNueva
-          && (otra.horaAsignada || otra.horaCita) === horaNueva;
-      });
-      if (compromisoExistente) {
-        throw new Error("El especialista ya tiene otra cita en esa fecha y hora.");
-      }
-      if (agendaDestinoSnapshot.exists()) {
-        const agenda = agendaDestinoSnapshot.data();
-        if (agenda.citaId !== citaId && agenda.activo !== false
-          && estadosOcupados.has(normalizarTexto(agenda.estado))) {
-          throw new Error("La franja ya está ocupada en la agenda del especialista.");
-        }
-      }
-      agendaDestino = {
-        id: agendaDestinoId,
-        ref: agendaDestinoRef,
-        existe: agendaDestinoSnapshot.exists(),
-        doctorId,
-      };
-      if (agendaAnteriorRef && agendaAnteriorSnapshot?.exists()) {
-        agendaAnterior = agendaAnteriorRef;
-      }
+    const doctorId = cita.doctorAsignadoId || cita.doctorId || cita.asignadoAUid || "";
+    const agendaAnteriorId = cita.agendaMedicaId
+      || (doctorId && (cita.fechaAsignada || cita.fechaCita || cita.fecha)
+        && (cita.horaAsignada || cita.horaCita)
+        ? `${doctorId}_${cita.fechaAsignada || cita.fechaCita || cita.fecha}_${String(cita.horaAsignada || cita.horaCita).replace(":", "")}`
+        : "");
+    const agendaAnteriorRef = agendaAnteriorId ? doc(db, "agenda_medica", agendaAnteriorId) : null;
+    if (agendaAnteriorRef) {
+      const agendaAnteriorSnapshot = await transaction.get(agendaAnteriorRef);
+      if (agendaAnteriorSnapshot.exists()) agendaAnterior = agendaAnteriorRef;
     }
 
     const anteriorFecha = cita.fechaAsignada || cita.fechaCita || cita.fecha || "sin fecha";
     const anteriorHora = cita.horaAsignada || cita.horaCita || cita.horaDesde || "sin hora";
+    const nota = `Solicitud de reagendamiento enviada por el ciudadano para ${fechaNueva} a las ${horaNueva}.`;
     const movimiento = {
-      estado: cita.estado,
-      observacion: `Cita reagendada de ${anteriorFecha} ${anteriorHora} a ${fechaNueva} ${horaNueva}.`,
+      estado: "Pendiente",
+      nota,
+      observacion: `${nota} Horario anterior: ${anteriorFecha} a las ${anteriorHora}.`,
       fecha: new Date().toISOString(),
       tipoEvento: "reagendamiento_ciudadano",
       responsableUid: uid,
@@ -788,39 +749,34 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
       responsableCorreo: cita.usuarioCorreo || cita.correo || "",
     };
     const actualizacion = {
+      estado: "Pendiente",
       fecha: fechaNueva,
+      fechaSolicitada: fechaNueva,
       fechaCita: fechaNueva,
+      fechaConfirmada: "",
+      fechaAsignada: "",
+      horaDesde: horaNueva,
+      horaHasta,
+      horaSolicitada: horaNueva,
+      horaCita: "",
+      horaAsignada: "",
+      horaConfirmada: "",
+      disponibilidadPaciente: `${horaNueva} - ${horaHasta}`,
+      doctorId: "",
+      doctorNombre: "",
+      doctorAsignadoId: "",
+      doctorAsignadoNombre: "",
+      doctorAsignado: "",
+      doctorEspecialidad: "",
+      asignadoAUid: "",
+      asignadoANombre: "",
+      asignadoACorreo: "",
+      asignadoAArea: "",
+      agendaMedicaId: "",
       actualizadoEn: serverTimestamp(),
       historial: [...historialComoLista(cita.historial), movimiento],
     };
-    if (cita.estado === "Pendiente") {
-      actualizacion.horaDesde = horaNueva;
-      actualizacion.horaHasta = horaHasta;
-      actualizacion.disponibilidadPaciente = `${horaNueva} - ${horaHasta}`;
-    } else {
-      actualizacion.fechaAsignada = fechaNueva;
-      actualizacion.horaAsignada = horaNueva;
-      actualizacion.horaCita = horaNueva;
-      actualizacion.agendaMedicaId = agendaDestino.id;
-    }
     transaction.update(citaRef, actualizacion);
-    if (agendaDestino) {
-      transaction.set(agendaDestino.ref, {
-        citaId,
-        doctorId: agendaDestino.doctorId,
-        doctorNombre: cita.doctorAsignadoNombre || cita.doctorAsignado || "",
-        especialidad: cita.doctorEspecialidad || "",
-        pacienteUid: uid,
-        pacienteNombre: cita.usuarioNombre || cita.nombrePaciente || "",
-        tipoConsulta: cita.tipoConsulta || cita.area || "Nutrición",
-        fecha: fechaNueva,
-        hora: horaNueva,
-        estado: "Confirmada",
-        activo: true,
-        actualizadoEn: serverTimestamp(),
-        ...(!agendaDestino.existe ? { creadoEn: serverTimestamp() } : {}),
-      }, { merge: true });
-    }
     if (agendaAnterior) {
       transaction.set(agendaAnterior, {
         activo: false,

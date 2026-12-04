@@ -521,3 +521,42 @@
     font-weight: 700;
   }
 }
+
+.nutricion-page,
+.nutricion-section,
+.nutricion-citas-grid {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.nutricion-reschedule-panel {
+  width: 100%;
+  max-width: 860px;
+  box-sizing: border-box;
+  margin: 0 auto;
+}
+
+.nutricion-reschedule-form {
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.nutricion-reschedule-form > * {
+  min-width: 0;
+}
+
+.nutricion-reschedule-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
+
+@media (max-width: 640px) {
+  .nutricion-reschedule-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nutricion-reschedule-actions {
+    grid-column: auto;
+  }
+}

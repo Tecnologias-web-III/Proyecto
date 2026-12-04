@@ -4393,3 +4393,226 @@
     white-space: normal;
   }
 }
+
+.admin-doctor-consultations {
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.admin-doctor-appointment-row {
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  grid-template-columns: minmax(220px, 1.6fr) minmax(180px, 1.2fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.admin-doctor-appointment-row > div {
+  min-width: 0;
+}
+
+.admin-doctor-patient strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-doctor-patient span,
+.admin-doctor-schedule span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-doctor-schedule strong {
+  color: #114b72;
+  font-size: 0.78rem;
+}
+
+.admin-doctor-history-actions {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem !important;
+}
+
+.admin-doctor-history-actions .admin-state {
+  display: inline-flex;
+  width: fit-content;
+  white-space: nowrap;
+}
+
+.admin-doctor-history-actions .admin-action-button,
+.admin-doctor-appointment-row > .admin-action-button {
+  white-space: nowrap;
+}
+
+.admin-clinical-workflow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.admin-clinical-workflow > .admin-clinical-section {
+  min-width: 0;
+  grid-column: 2;
+}
+
+.admin-clinical-workflow > .admin-clinical-patient-column {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.admin-clinical-medication-history {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid #eef3f7;
+  border-radius: 10px;
+  background: #eef3f7;
+}
+
+.admin-clinical-medication-history > .admin-section-heading {
+  margin: 0;
+}
+
+.admin-clinical-medication-history h3 {
+  margin: 0;
+  color: #114b72;
+  font-size: 0.95rem;
+}
+
+.admin-clinical-medication-history .admin-section-heading p {
+  margin: 0.25rem 0 0;
+  color: #114b72;
+  font-size: 0.78rem;
+}
+
+.admin-clinical-medication-list {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.admin-clinical-medication-entry {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+  padding: 0.75rem;
+  border: 1px solid #eef3f7;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.admin-clinical-medication-details {
+  display: grid;
+  min-width: 0;
+  gap: 0.22rem;
+}
+
+.admin-clinical-medication-details > strong {
+  color: #114b72;
+}
+
+.admin-clinical-medication-details > span {
+  color: #114b72;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-medication-renewal {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.55rem;
+}
+
+.admin-clinical-medication-renewal label {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+  color: #114b72;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.admin-clinical-medication-renewal input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #eef3f7;
+  border-radius: 8px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+}
+
+.admin-clinical-medication-renewal .admin-action-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.admin-clinical-reactivated-summary {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid #eef3f7;
+  color: #137a6b;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-reactivated-summary strong {
+  color: #137a6b;
+}
+
+.admin-clinical-workflow .admin-clinical-section > * {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .admin-doctor-appointment-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.7rem;
+    padding: 0.9rem;
+  }
+
+  .admin-doctor-history-actions {
+    justify-content: flex-start;
+  }
+
+  .admin-doctor-history-actions .admin-action-button,
+  .admin-doctor-appointment-row > .admin-action-button {
+    width: 100%;
+  }
+
+  .admin-clinical-workflow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-clinical-workflow > .admin-clinical-section,
+  .admin-clinical-workflow > .admin-clinical-patient-column {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .admin-clinical-medication-renewal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-clinical-medication-renewal .admin-action-button {
+    grid-column: auto;
+    width: 100%;
+  }
+}

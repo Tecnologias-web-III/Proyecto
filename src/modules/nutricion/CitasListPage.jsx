@@ -179,7 +179,7 @@ export default function CitasListPage() {
     setAviso(null);
     try {
       await reprogramarCita(reagendamiento.cita.id, reagendamiento.fecha, reagendamiento.hora, user.uid);
-      setAviso({ texto: "Cita reagendada. El cambio quedó registrado en el historial del expediente." });
+      setAviso({ texto: "La nueva fecha y hora se enviaron al administrador. La cita volvió a estado Pendiente." });
       setReagendamiento(null);
     } catch (error) {
       setAviso({ error: true, texto: error.message || "No se pudo reagendar la cita." });
@@ -238,13 +238,13 @@ export default function CitasListPage() {
       {aviso && <div className={aviso.error ? "alert-error" : "alert-success"} role={aviso.error ? "alert" : "status"}>{aviso.texto}</div>}
 
       {reagendamiento && (
-        <section className="placeholder-card nutricion-section">
+        <section className="placeholder-card nutricion-section nutricion-reschedule-panel">
           <div className="nutricion-card-head">
             <h2>Reagendar cita</h2>
             <span className="text-muted">{reagendamiento.cita.doctorAsignadoNombre || reagendamiento.cita.doctorAsignado || "Especialista por asignar"}</span>
           </div>
           <p>Selecciona una nueva fecha y franja de 30 minutos. Las citas confirmadas se validan contra la agenda del especialista.</p>
-          <form className="nutricion-grid" onSubmit={confirmarReagendamiento}>
+          <form className="nutricion-grid nutricion-reschedule-form" onSubmit={confirmarReagendamiento}>
             <label className="nutricion-field">Nueva fecha
               <input
                 type="date"
@@ -265,7 +265,7 @@ export default function CitasListPage() {
                   : HORAS_REAGENDA).map((hora) => <option value={hora} key={hora}>{hora}</option>)}
               </select>
             </label>
-            <div className="nutricion-actions">
+            <div className="nutricion-actions nutricion-reschedule-actions">
               <button type="submit" className="btn-primary" disabled={ocupado}>
                 {ocupado ? "Reagendando…" : "Guardar reagendamiento"}
               </button>
