@@ -4704,6 +4704,7 @@ function GestionConsultaClinica({
   const [vistaPreviaEvidencia, setVistaPreviaEvidencia] = useState("");
   const [medicamentosPaciente, setMedicamentosPaciente] = useState([]);
   const [valoresRenovacion, setValoresRenovacion] = useState({});
+  const [medicamentoEnRenovacion, setMedicamentoEnRenovacion] = useState("");
   const [reactivaciones, setReactivaciones] = useState([]);
   const [guardandoMedicamentoId, setGuardandoMedicamentoId] = useState("");
   const [avisoMedicamentos, setAvisoMedicamentos] = useState(null);
@@ -4859,6 +4860,7 @@ function GestionConsultaClinica({
         ...actuales.filter((item) => item.medicamentoId !== medicamento.id),
         resumen,
       ]);
+      setMedicamentoEnRenovacion("");
       setAvisoMedicamentos({ texto: `${resumen.nombre} fue reactivado y se agregó al resumen de la consulta.` });
     } catch (errorReactivacion) {
       setAvisoMedicamentos({ error: true, texto: errorReactivacion.message || "No se pudo reactivar el medicamento." });
@@ -5066,25 +5068,26 @@ function GestionConsultaClinica({
               </output>
             </label>
           </div>
-          <section className="admin-clinical-medication-history" aria-label="Expediente de medicamentos del paciente">
-            <div className="admin-section-heading">
-              <div>
-                <h3>Expediente de Medicamentos del Paciente</h3>
-                <p>Tratamientos personales y de adultos mayores vinculados al titular.</p>
+          {medicamentosPaciente.length > 0 && (
+            <section className="admin-clinical-medication-history" aria-label="Medicamentos ya prescritos">
+              <div className="admin-section-heading">
+                <div>
+                  <h3>Medicamentos ya prescritos</h3>
+                  <p>Tratamientos personales y de adultos mayores vinculados al titular.</p>
+                </div>
               </div>
-            </div>
-            {avisoMedicamentos && (
-              <p className={avisoMedicamentos.error ? "admin-error" : "admin-success"} role={avisoMedicamentos.error ? "alert" : "status"}>
-                {avisoMedicamentos.texto}
-              </p>
-            )}
-            {medicamentosPaciente.length ? (
+              {avisoMedicamentos && (
+                <p className={avisoMedicamentos.error ? "admin-error" : "admin-success"} role={avisoMedicamentos.error ? "alert" : "status"}>
+                  {avisoMedicamentos.texto}
+                </p>
+              )}
               <div className="admin-clinical-medication-list">
                 {medicamentosPaciente.map((medicamento) => {
                   const valores = valoresRenovacion[medicamento.id] || {};
                   const nombreMedicamento = medicamento.nombre || medicamento.nombreMedicamento || "Medicamento";
                   const adultoMayor = medicamento.tipoPropietario === "adulto_mayor";
                   const dependiente = dependientes.find((persona) => persona.id === medicamento.propietarioId);
+                  const mostrarRenovacion = medicamentoEnRenovacion === medicamento.id;
                   return (
                     <article className="admin-clinical-medication-entry" key={medicamento.id}>
                       <div className="admin-clinical-medication-details">
@@ -5103,63 +5106,77 @@ function GestionConsultaClinica({
                           </span>
                         )}
                       </div>
-                      <div className="admin-clinical-medication-renewal">
-                        <label>Cantidad renovada ({medicamento.unidadDispensacion || "unidades"})
-                          <input
-                            type="number"
-                            min="0.001"
-                            step="0.001"
-                            value={valores.cantidadDisponible ?? ""}
-                            onChange={(event) => setValoresRenovacion((actuales) => ({
-                              ...actuales,
-                              [medicamento.id]: {
-                                ...actuales[medicamento.id],
-                                cantidadDisponible: event.target.value,
-                              },
-                            }))}
-                          />
-                        </label>
-                        <label>Nueva fecha de vencimiento
-                          <input
-                            type="date"
-                            min={fechaHoyCR()}
-                            value={valores.fechaVencimiento || ""}
-                            onChange={(event) => setValoresRenovacion((actuales) => ({
-                              ...actuales,
-                              [medicamento.id]: {
-                                ...actuales[medicamento.id],
-                                fechaVencimiento: event.target.value,
-                              },
-                            }))}
-                          />
-                        </label>
+                      <div className="admin-clinical-reactivate-action">
                         <button
                           type="button"
-                          className="admin-action-button"
-                          disabled={guardandoMedicamentoId === medicamento.id || Boolean(guardandoMedicamentoId) || cargandoDatosClinicos}
-                          onClick={() => reactivarMedicamento(medicamento)}
+                          className="admin-action-button admin-clinical-reactivate-button"
+                          aria-expanded={mostrarRenovacion}
+                          aria-controls={`renovar-${medicamento.id}`}
+                          disabled={Boolean(guardandoMedicamentoId) || cargandoDatosClinicos}
+                          onClick={() => setMedicamentoEnRenovacion(mostrarRenovacion ? "" : medicamento.id)}
                         >
-                          {guardandoMedicamentoId === medicamento.id ? "Guardando…" : "Reactivar / Renovar medicamento"}
+                          {mostrarRenovacion ? "Cerrar" : "Reactivar"}
                         </button>
                       </div>
+                      {mostrarRenovacion && (
+                        <div className="admin-clinical-medication-renewal" id={`renovar-${medicamento.id}`}>
+                          <label>Cantidad renovada ({medicamento.unidadDispensacion || "unidades"})
+                            <input
+                              type="number"
+                              min="0.001"
+                              step="0.001"
+                              value={valores.cantidadDisponible ?? ""}
+                              onChange={(event) => setValoresRenovacion((actuales) => ({
+                                ...actuales,
+                                [medicamento.id]: {
+                                  ...actuales[medicamento.id],
+                                  cantidadDisponible: event.target.value,
+                                },
+                              }))}
+                            />
+                          </label>
+                          <label>Nueva fecha de vencimiento
+                            <input
+                              type="date"
+                              min={fechaHoyCR()}
+                              value={valores.fechaVencimiento || ""}
+                              onChange={(event) => setValoresRenovacion((actuales) => ({
+                                ...actuales,
+                                [medicamento.id]: {
+                                  ...actuales[medicamento.id],
+                                  fechaVencimiento: event.target.value,
+                                },
+                              }))}
+                            />
+                          </label>
+                          <div className="admin-clinical-renewal-actions">
+                            <button
+                              type="button"
+                              className="admin-action-button"
+                              disabled={guardandoMedicamentoId === medicamento.id || Boolean(guardandoMedicamentoId) || cargandoDatosClinicos}
+                              onClick={() => reactivarMedicamento(medicamento)}
+                            >
+                              {guardandoMedicamentoId === medicamento.id ? "Guardando…" : "Guardar renovación"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
               </div>
-            ) : (
-              <p className="admin-status">No hay medicamentos previos vinculados a este paciente.</p>
-            )}
-            {reactivaciones.length > 0 && (
-              <div className="admin-clinical-reactivated-summary">
-                <strong>Medicamentos reactivados en esta consulta</strong>
-                {reactivaciones.map((item) => (
-                  <span key={item.medicamentoId}>
-                    {item.nombre} · {item.cantidadDisponible} {item.unidadDispensacion} · Vence {item.fechaVencimiento}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
+              {reactivaciones.length > 0 && (
+                <div className="admin-clinical-reactivated-summary">
+                  <strong>Medicamentos reactivados en esta consulta</strong>
+                  {reactivaciones.map((item) => (
+                    <span key={item.medicamentoId}>
+                      {item.nombre} · {item.cantidadDisponible} {item.unidadDispensacion} · Vence {item.fechaVencimiento}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </section>
 
         <section className="admin-clinical-section admin-clinical-medication-column">

@@ -4475,9 +4475,9 @@
   min-width: 0;
   gap: 0.75rem;
   padding: 0.9rem;
-  border: 1px solid #eef3f7;
+  border: 1px solid #dce6ef;
   border-radius: 10px;
-  background: #eef3f7;
+  background: #ffffff;
 }
 
 .admin-clinical-medication-history > .admin-section-heading {
@@ -4497,24 +4497,31 @@
 }
 
 .admin-clinical-medication-list {
-  display: grid;
+  display: flex;
+  max-height: 195px;
   min-width: 0;
-  gap: 0.65rem;
+  flex-direction: column;
+  gap: 0.6rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
 }
 
 .admin-clinical-medication-entry {
-  display: grid;
+  display: flex;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.7rem;
-  padding: 0.75rem;
-  border: 1px solid #eef3f7;
-  border-radius: 9px;
-  background: #ffffff;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #dce6ef;
+  border-radius: 10px;
+  background: #eef3f7;
 }
 
 .admin-clinical-medication-details {
   display: grid;
+  flex: 1 1 220px;
   min-width: 0;
   gap: 0.22rem;
 }
@@ -4531,6 +4538,8 @@
 
 .admin-clinical-medication-renewal {
   display: grid;
+  flex: 1 0 100%;
+  width: 100%;
   min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
@@ -4551,16 +4560,30 @@
   min-width: 0;
   min-height: 38px;
   padding: 0.45rem 0.55rem;
-  border: 1px solid #eef3f7;
+  border: 1px solid #dce6ef;
   border-radius: 8px;
   color: #114b72;
   background: #ffffff;
   font: inherit;
 }
 
-.admin-clinical-medication-renewal .admin-action-button {
+.admin-clinical-reactivate-button {
+  min-height: 34px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.76rem;
+}
+
+.admin-clinical-renewal-actions {
+  display: flex;
   grid-column: 1 / -1;
-  justify-self: start;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.admin-clinical-renewal-actions .admin-action-button {
+  min-height: 34px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.76rem;
 }
 
 .admin-clinical-reactivated-summary {
@@ -4611,8 +4634,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .admin-clinical-medication-renewal .admin-action-button {
+  .admin-clinical-renewal-actions {
     grid-column: auto;
-    width: 100%;
+  }
+
+  .admin-clinical-renewal-actions .admin-action-button {
+    flex: 1 1 100%;
   }
 }
