@@ -1068,14 +1068,14 @@ async function guardarGestionCita({
       }
       fechaDeAtencion = String(fechaAsignada || actual.fechaAsignada || actual.fecha || actual.fechaCita || "").trim();
       horaDeAtencion = String(horaAsignada || actual.horaAsignada || "").trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaDeAtencion) || fechaDeAtencion < fechaHoyCR()
-        || !/^\d{2}:\d{2}$/.test(horaDeAtencion)) {
-        throw new Error("Selecciona una fecha futura y una hora exacta de atención.");
-      }
-      const fechaDeseada = actual.fecha || actual.fechaCita || "";
-      if (fechaDeAtencion === fechaDeseada && actual.horaDesde && actual.horaHasta
-        && (horaDeAtencion < actual.horaDesde || horaDeAtencion > actual.horaHasta)) {
-        throw new Error("La hora asignada debe estar dentro de la disponibilidad indicada por el paciente.");
+      const [anio, mes, dia] = fechaDeAtencion.split("-").map(Number);
+      const fechaInterpretada = new Date(Date.UTC(anio, mes - 1, dia));
+      const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fechaDeAtencion)
+        && fechaInterpretada.getUTCFullYear() === anio
+        && fechaInterpretada.getUTCMonth() === mes - 1
+        && fechaInterpretada.getUTCDate() === dia;
+      if (!fechaValida || fechaDeAtencion < fechaHoyCR() || !HORAS_AGENDA.includes(horaDeAtencion)) {
+        throw new Error("Selecciona una fecha válida y una hora exacta entre 08:00 y 16:00.");
       }
 
       const citasDoctorSnapshot = await getDocs(query(
@@ -1085,7 +1085,7 @@ async function guardarGestionCita({
       const citaTraslapada = citasDoctorSnapshot.docs.some((cita) => {
         if (cita.id === registro.id) return false;
         const otra = cita.data();
-        return otra.estado === "Confirmada"
+        return ["Confirmada", "Atendida por Especialista"].includes(otra.estado)
           && (otra.fechaAsignada || otra.fechaCita || otra.fecha) === fechaDeAtencion
           && (otra.horaAsignada || otra.horaCita) === horaDeAtencion;
       });
@@ -1099,7 +1099,7 @@ async function guardarGestionCita({
       const agendaActual = agendaSnapshot.exists() ? agendaSnapshot.data() : null;
       if (agendaActual && agendaActual.citaId !== registro.id
         && agendaActual.activo !== false
-        && agendaActual.estado === "Confirmada") {
+        && ["Confirmada", "Atendida por Especialista"].includes(agendaActual.estado)) {
         throw new Error("El especialista ya tiene ese espacio ocupado en la agenda.");
       }
       agendaDestino = { id: agendaId, ref: agendaRef, existe: agendaSnapshot.exists() };
@@ -1368,9 +1368,9 @@ function GestionCaso({
     registro.asignadoAUid || (esColaboradorEnte ? uid : ""),
   );
   const [fechaAsignada, setFechaAsignada] = useState(
-    registro.fechaAsignada || registro.fecha || registro.fechaCita || fechaHoyCR(),
+    registro.fechaConfirmada || registro.fechaAsignada || registro.fecha || registro.fechaCita || fechaHoyCR(),
   );
-  const [horaAsignada, setHoraAsignada] = useState(registro.horaAsignada || "");
+  const [horaAsignada, setHoraAsignada] = useState(registro.horaConfirmada || registro.horaAsignada || registro.horaCita || "");
   const [observacion, setObservacion] = useState("");
   const [indicaciones, setIndicaciones] = useState("");
   const [pesoInput, setPesoInput] = useState("");
@@ -1379,6 +1379,7 @@ function GestionCaso({
   const [avisoMedicion, setAvisoMedicion] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [mensajeExito, setMensajeExito] = useState("");
   useEffect(() => {
     if (!archivo) {
       setVistaPreviaArchivo("");
@@ -1402,6 +1403,8 @@ function GestionCaso({
   async function enviar(event) {
     event.preventDefault();
     if (guardando) return;
+    setError("");
+    setMensajeExito("");
 
     const datos = new FormData(event.currentTarget);
     const estado = String(datos.get("estado") || estadoActual);
@@ -1444,20 +1447,21 @@ function GestionCaso({
       return;
     }
     if (config.tipo === "cita" && estado === "Confirmada") {
-      if (!doctorAsignadoId || !fechaAsignada || !horaAsignada) {
-        setError("Selecciona especialista, fecha y hora exacta de atención.");
-        return;
-      }
-      const fechaSolicitada = registro.fecha || registro.fechaCita || "";
-      if (fechaAsignada === fechaSolicitada && registro.horaDesde && registro.horaHasta
-        && (horaAsignada < registro.horaDesde || horaAsignada > registro.horaHasta)) {
-        setError("La hora asignada debe estar dentro de la disponibilidad indicada por el paciente.");
+      const [anio, mes, dia] = fechaAsignada.split("-").map(Number);
+      const fechaInterpretada = new Date(Date.UTC(anio, mes - 1, dia));
+      const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fechaAsignada)
+        && fechaInterpretada.getUTCFullYear() === anio
+        && fechaInterpretada.getUTCMonth() === mes - 1
+        && fechaInterpretada.getUTCDate() === dia;
+      if (!doctorAsignadoId || !fechaValida || fechaAsignada < fechaHoyCR()
+        || !HORAS_AGENDA.includes(horaAsignada)) {
+        setError("Selecciona un especialista activo, una fecha válida y una hora exacta entre 08:00 y 16:00.");
         return;
       }
       const traslape = citasProgramadas.some((cita) =>
         cita.id !== registro.id
         && cita.doctorAsignadoId === doctorAsignadoId
-        && cita.estado === "Confirmada"
+        && ["Confirmada", "Atendida por Especialista"].includes(cita.estado)
         && (cita.fechaAsignada || cita.fechaCita || cita.fecha) === fechaAsignada
         && (cita.horaAsignada || cita.horaCita) === horaAsignada,
       );
@@ -1523,7 +1527,10 @@ function GestionCaso({
     } finally {
       setGuardando(false);
     }
-    if (guardado) guardar("Cambios guardados.");
+    if (guardado) {
+      if (config.tipo === "cita") setMensajeExito(`Cita actualizada a ${estado}.`);
+      else guardar("Cambios guardados.");
+    }
   }
 
   async function registrarMedicion(event) {
@@ -1784,7 +1791,7 @@ function GestionCaso({
                   <input
                     type="time"
                     name="horaAsignada"
-                    step="1800"
+                    step="3600"
                     required={["En Revisión", "Confirmada", "Completada"].includes(estadoSeleccionado)}
                     value={horaAsignada}
                     onChange={(event) => setHoraAsignada(event.target.value)}
@@ -1844,22 +1851,29 @@ function GestionCaso({
                 </button>
               </div>
             )}
-            {error && <p className="admin-error" role="alert">{error}</p>}
+            {error && config.tipo !== "cita" && <p className="admin-error" role="alert">{error}</p>}
           </form>
         </section>
       </div>
-      <div className="admin-modal-footer">
-        <button type="button" className="admin-cancel-button" onClick={cerrarModal} disabled={guardando}>
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          form="admin-case-resolution-form"
-          className="btn-primary admin-save-button"
-          disabled={guardando}
-        >
-          {guardando ? "Guardando…" : "Guardar cambios"}
-        </button>
+      <div className={config.tipo === "cita" ? "admin-modal-footer admin-appointment-modal-footer" : "admin-modal-footer"}>
+        {config.tipo === "cita" && (error || mensajeExito) && (
+          <p className={`admin-appointment-save-alert${error ? " is-error" : " is-success"}`} role={error ? "alert" : "status"}>
+            {error || mensajeExito}
+          </p>
+        )}
+        <div className="admin-modal-footer-actions">
+          <button type="button" className="admin-cancel-button" onClick={cerrarModal} disabled={guardando}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            form="admin-case-resolution-form"
+            className="btn-primary admin-save-button"
+            disabled={guardando}
+          >
+            {guardando ? "Guardando…" : "Guardar cambios"}
+          </button>
+        </div>
       </div>
     </VentanaGestion>
   );
@@ -3913,10 +3927,11 @@ function SupervisionFarmaceuticaPanel({
   );
 }
 
-function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada }) {
-  const [doctorUid, setDoctorUid] = useState(cita.doctorAsignadoId || cita.asignadoAUid || "");
-  const [fecha, setFecha] = useState(cita.fechaAsignada || cita.fecha || cita.fechaCita || fechaHoyCR());
-  const [hora, setHora] = useState(cita.horaAsignada || cita.horaCita || "");
+function GestionAsignacionCita({ cita, doctores, responsable, cerrar }) {
+  const [doctorUid, setDoctorUid] = useState(cita.doctorAsignadoId
+    || (doctores.some((persona) => persona.id === cita.asignadoAUid) ? cita.asignadoAUid : ""));
+  const [fecha, setFecha] = useState(cita.fechaConfirmada || cita.fechaAsignada || cita.fecha || cita.fechaCita || fechaHoyCR());
+  const [hora, setHora] = useState(cita.horaConfirmada || cita.horaAsignada || cita.horaCita || "");
   const [estado, setEstado] = useState(cita.estado || "Pendiente");
   const [observacionInterna, setObservacionInterna] = useState("");
   const [mensajePaciente, setMensajePaciente] = useState("");
@@ -3924,6 +3939,7 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
   const [archivo, setArchivo] = useState(null);
   const [vistaPrevia, setVistaPrevia] = useState("");
   const [error, setError] = useState("");
+  const [mensajeExito, setMensajeExito] = useState("");
   const [guardando, setGuardando] = useState(false);
   const doctor = doctores.find((persona) => persona.id === doctorUid);
   const requiereAsignacion = estado === "Confirmada";
@@ -3948,22 +3964,21 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
   async function guardarAsignacion(event) {
     event.preventDefault();
     if (guardando) return;
+    setError("");
+    setMensajeExito("");
     if (!observacionInterna.trim() || observacionInterna.length > 300 || mensajePaciente.length > 300) {
       setError("Completa la observación técnica y respeta el máximo de 300 caracteres en ambos mensajes.");
       return;
     }
-    if (requiereAsignacion && (!doctor || !fecha || !HORAS_AGENDA.includes(hora))) {
-      setError("Para confirmar la cita selecciona un especialista activo, una fecha y una hora disponible.");
-      return;
-    }
-    if (requiereAsignacion && fecha < fechaHoyCR()) {
-      setError("La fecha de atención no puede ser anterior a hoy.");
-      return;
-    }
-    const fechaSolicitada = cita.fecha || cita.fechaCita || "";
-    if (requiereAsignacion && fecha === fechaSolicitada && cita.horaDesde && cita.horaHasta
-      && (hora < cita.horaDesde || hora > cita.horaHasta)) {
-      setError("La hora confirmada debe estar dentro de la disponibilidad indicada por el paciente.");
+    const [anio, mes, dia] = fecha.split("-").map(Number);
+    const fechaInterpretada = new Date(Date.UTC(anio, mes - 1, dia));
+    const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha)
+      && fechaInterpretada.getUTCFullYear() === anio
+      && fechaInterpretada.getUTCMonth() === mes - 1
+      && fechaInterpretada.getUTCDate() === dia;
+    if (requiereAsignacion && (!doctor || doctor.activo === false || !fechaValida
+      || fecha < fechaHoyCR() || !HORAS_AGENDA.includes(hora))) {
+      setError("Para confirmar selecciona un especialista activo, una fecha válida y una hora exacta entre 08:00 y 16:00.");
       return;
     }
     if (reagendando && cita.estado === "Confirmada"
@@ -4047,7 +4062,7 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
           const traslape = [...citasDelDoctor.values()].some((documento) => {
             if (documento.id === cita.id) return false;
             const otra = documento.data();
-            return ["En Revisión", "Confirmada", "Atendida por Especialista"].includes(otra.estado)
+            return ["Confirmada", "Atendida por Especialista"].includes(otra.estado)
               && (otra.fechaAsignada || otra.fechaCita || otra.fecha) === fecha
               && (otra.horaAsignada || otra.horaCita) === hora;
           });
@@ -4056,7 +4071,7 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
             const agendaActual = agendaSnapshot.data();
             if (agendaActual.citaId !== cita.id
               && agendaActual.activo !== false
-              && ["En Revisión", "Confirmada", "Atendida por Especialista"].includes(agendaActual.estado)) {
+              && ["Confirmada", "Atendida por Especialista"].includes(agendaActual.estado)) {
               throw new Error("Ese espacio ya está ocupado en la agenda del especialista.");
             }
           }
@@ -4156,7 +4171,7 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
           }, { merge: true });
         }
       });
-      completada(estado === "Confirmada"
+      setMensajeExito(estado === "Confirmada"
         ? "Cita confirmada y asignada al especialista."
         : `Cita actualizada a ${estado}.`);
     } catch (guardarError) {
@@ -4296,15 +4311,21 @@ function GestionAsignacionCita({ cita, doctores, responsable, cerrar, completada
                 )}
               </div>
             )}
-            {error && <p className="admin-error" role="alert">{error}</p>}
           </form>
         </section>
       </div>
-      <div className="admin-modal-footer">
-        <button type="button" className="admin-cancel-button" onClick={cerrar} disabled={guardando}>Cancelar</button>
-        <button type="submit" form="admin-appointment-assignment" className="btn-primary admin-save-button" disabled={guardando || (requiereAsignacion && !doctores.length)}>
-          {guardando ? "Guardando…" : reagendando ? "Guardar reagendamiento" : estado === "Confirmada" ? "Confirmar cita" : "Guardar cambios"}
-        </button>
+      <div className="admin-modal-footer admin-appointment-modal-footer">
+        {(error || mensajeExito) && (
+          <p className={`admin-appointment-save-alert${error ? " is-error" : " is-success"}`} role={error ? "alert" : "status"}>
+            {error || mensajeExito}
+          </p>
+        )}
+        <div className="admin-modal-footer-actions">
+          <button type="button" className="admin-cancel-button" onClick={cerrar} disabled={guardando}>Cancelar</button>
+          <button type="submit" form="admin-appointment-assignment" className="btn-primary admin-save-button" disabled={guardando || (requiereAsignacion && !doctores.length)}>
+            {guardando ? "Guardando…" : reagendando ? "Guardar reagendamiento" : estado === "Confirmada" ? "Confirmar cita" : "Guardar cambios"}
+          </button>
+        </div>
       </div>
     </VentanaGestion>
   );
@@ -4350,19 +4371,27 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
     ["cancelada", "rechazada", "finalizada"].includes(normalizarTexto(cita.estado)));
   const citasVisibles = citas.registros.filter((cita) =>
     !["cancelada", "rechazada", "finalizada"].includes(normalizarTexto(cita.estado)));
-  const pendientesCount = citasVisibles.filter((cita) => cita.estado === "Pendiente").length;
-  const atendidasCount = citasVisibles.filter((cita) => cita.estado === "Atendida por Especialista").length;
-  const estadosDisponibles = [...new Set(citasVisibles.map((cita) => cita.estado).filter(Boolean))].sort();
+  const pendientesCount = citasVisibles.filter((cita) => normalizarTexto(cita.estado) === "pendiente").length;
+  const estadosDisponibles = [...new Set(citas.registros.map((cita) => cita.estado).filter(Boolean))].sort();
+  const contarEstado = (estadoContado) => citas.registros.filter((cita) =>
+    normalizarTexto(cita.estado) === normalizarTexto(estadoContado)).length;
   const pendientes = citasVisibles.filter((cita) =>
-    (!estadoFiltro || estadoFiltro === "todos" || cita.estado === estadoFiltro)
+    (!estadoFiltro || estadoFiltro === "todos" || normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro))
     && (prioridadFiltro === "todas" || prioridadDe(cita) === prioridadFiltro)
     && (asignacionFiltro === "todos"
       || (asignacionFiltro === "sin_asignar" ? !cita.asignadoAUid : (cita.asignadoAUid || cita.doctorAsignadoId) === asignacionFiltro)),
   ).sort((a, b) => {
     const prioridad = rangoPrioridad(a) - rangoPrioridad(b);
     if (prioridad) return prioridad;
-    return String(b.creadoEn || b.fecha || b.fechaCita || "").localeCompare(String(a.creadoEn || a.fecha || a.fechaCita || ""));
+    const fechaHora = (cita) => {
+      const fecha = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha || "9999-12-31";
+      const hora = cita.horaConfirmada || cita.horaAsignada || cita.horaCita || cita.horaDesde || "23:59";
+      return `${fecha}T${hora}`;
+    };
+    return fechaHora(a).localeCompare(fechaHora(b));
   });
+  const citasCerradasFiltradas = citasCerradas.filter((cita) =>
+    !estadoFiltro || estadoFiltro === "todos" || normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro));
   const paginas = Math.max(1, Math.ceil(pendientes.length / ADMIN_CASES_PER_PAGE));
   const paginaVisible = Math.min(pagina, paginas);
   const citasPagina = pendientes.slice(
@@ -4402,7 +4431,7 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
           className={`admin-queue-tab${estadoFiltro === "todos" ? " is-active" : ""}`}
           onClick={() => setEstadoFiltro("todos")}
         >
-          Todas las citas <b>{citasVisibles.length}</b>
+          Todas <b>{citasVisibles.length}</b>
         </button>
         <button
           type="button"
@@ -4413,10 +4442,31 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
         </button>
         <button
           type="button"
-          className={`admin-queue-tab${estadoFiltro === "Atendida por Especialista" ? " is-active" : ""}`}
+          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "en revision" ? " is-active" : ""}`}
+          onClick={() => setEstadoFiltro("En Revisión")}
+        >
+          En Revisión <b>{contarEstado("En Revisión")}</b>
+        </button>
+        <button
+          type="button"
+          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "confirmada" ? " is-active" : ""}`}
+          onClick={() => setEstadoFiltro("Confirmada")}
+        >
+          Confirmadas <b>{contarEstado("Confirmada")}</b>
+        </button>
+        <button
+          type="button"
+          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "atendida por especialista" ? " is-active" : ""}`}
           onClick={() => setEstadoFiltro("Atendida por Especialista")}
         >
-          Atendidas por especialista <b>{atendidasCount}</b>
+          Atendidas por especialista <b>{contarEstado("Atendida por Especialista")}</b>
+        </button>
+        <button
+          type="button"
+          className={`admin-queue-tab${normalizarTexto(estadoFiltro) === "finalizada" ? " is-active" : ""}`}
+          onClick={() => setEstadoFiltro("Finalizada")}
+        >
+          Finalizadas <b>{contarEstado("Finalizada")}</b>
         </button>
       </div>
       <div className="admin-control-row admin-appointment-filters">
@@ -4448,19 +4498,41 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
       {citas.cargando ? <MensajeColeccion datos={citas} vacio="" />
         : citas.error ? <MensajeColeccion datos={citas} vacio="" />
           : citasPagina.length ? (
-            <div className="admin-pending-appointments">
+            <div className="admin-pending-appointments admin-queue-appointments">
               {citasPagina.map((cita) => (
-                <article className="admin-appointment-card" key={cita.id}>
-                  <div>
-                    <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
-                    <span>{cita.tipoConsulta || "Consulta de salud"} · {cita.fecha || cita.fechaCita || "Fecha sin indicar"}</span>
-                    <span>Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</span>
-                    <span>Especialista: {cita.doctorAsignadoNombre || cita.asignadoANombre || "Sin asignar"}</span>
-                    <div className="admin-appointment-badges">
-                      <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
-                      <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                <article className="admin-appointment-card admin-queue-appointment-card" key={cita.id}>
+                  <div className="admin-queue-appointment-content">
+                    <div className="admin-queue-appointment-header">
+                      <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
+                      <div className="admin-appointment-badges">
+                        <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
+                        <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
+                      </div>
                     </div>
-                    <p>{cita.motivo || cita.descripcion || "Sin motivo indicado."}</p>
+                    <div className="admin-queue-appointment-body">
+                      <div>
+                        <strong>Consulta</strong>
+                        <span>{cita.tipoConsulta || "Consulta de salud"}</span>
+                        <span>{cita.motivo || cita.descripcion || "Sin motivo indicado."}</span>
+                      </div>
+                      <div>
+                        <strong>Programación</strong>
+                        {(cita.fechaConfirmada || cita.fechaAsignada)
+                          && (cita.horaConfirmada || cita.horaAsignada || cita.horaCita) ? (
+                          <span>Confirmada: {cita.fechaConfirmada || cita.fechaAsignada} · {cita.horaConfirmada || cita.horaAsignada || cita.horaCita}</span>
+                        ) : (
+                          <span>Solicitada: {cita.fecha || cita.fechaCita || "Fecha sin indicar"} · Disponible de {cita.horaDesde || "—"} a {cita.horaHasta || "—"}</span>
+                        )}
+                      </div>
+                      <div>
+                        <strong>Especialista</strong>
+                        {cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre ? (
+                          <span className="admin-queue-appointment-doctor">{cita.doctorAsignadoNombre || cita.doctorAsignado || cita.asignadoANombre}</span>
+                        ) : (
+                          <span className="admin-queue-appointment-unassigned">Pendiente de asignar</span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                   <button type="button" className="admin-action-button admin-primary-action" onClick={() => setSeleccionada(cita)}>
                     Gestionar Expediente
@@ -4479,10 +4551,10 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
       />
       {!citas.cargando && !citas.error && (
         <section className="admin-health-section">
-          <h3>Historial de Citas (Finalizadas y Cerradas)</h3>
-          {citasCerradas.length ? (
+          <h3>Citas Terminadas / Finalizadas</h3>
+          {citasCerradasFiltradas.length ? (
             <div className="admin-pending-appointments">
-              {citasCerradas.map((cita) => (
+              {citasCerradasFiltradas.map((cita) => (
                 <article className="admin-appointment-card is-readonly" key={cita.id}>
                   <div>
                     <strong>{cita.usuarioNombre || cita.nombrePaciente || "Paciente"}</strong>
@@ -4506,10 +4578,6 @@ function CitasPorAsignarPanel({ citas, doctores, responsable }) {
           doctores={doctores}
           responsable={responsable}
           cerrar={() => setSeleccionada(null)}
-          completada={(texto) => {
-            setSeleccionada(null);
-            setAviso(texto);
-          }}
         />
       )}
     </section>

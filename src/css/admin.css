@@ -4017,3 +4017,155 @@
     text-align: left;
   }
 }
+
+.admin-queue-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-queue-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.admin-queue-appointment-card {
+  display: grid;
+  gap: 1rem;
+  border-color: #dce6ef;
+}
+
+.admin-queue-appointment-content {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-queue-appointment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.admin-queue-appointment-header > strong {
+  min-width: 0;
+  color: #114b72;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-queue-appointment-header .admin-appointment-badges {
+  display: inline-flex;
+  width: fit-content;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-queue-appointment-header .admin-state,
+.admin-queue-appointment-header .admin-priority {
+  display: inline-flex;
+  width: fit-content;
+  white-space: nowrap;
+}
+
+.admin-queue-appointment-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.admin-queue-appointment-body > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.admin-queue-appointment-body > div > strong {
+  color: #114b72;
+  font-size: 0.8rem;
+}
+
+.admin-queue-appointment-body > div > span {
+  color: #475569;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-queue-appointment-body > div > .admin-queue-appointment-doctor {
+  color: #137a6b;
+  font-weight: 700;
+}
+
+.admin-queue-appointment-body > div > .admin-queue-appointment-unassigned {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.admin-queue-appointment-card > .admin-action-button {
+  justify-self: end;
+}
+
+.admin-queue-appointments {
+  gap: 1rem;
+}
+
+.admin-modal-footer.admin-appointment-modal-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.admin-appointment-save-alert {
+  width: 100%;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  color: #137a6b;
+  background: #eef3f7;
+  font-weight: 600;
+}
+
+.admin-appointment-save-alert.is-error {
+  border-color: #fecaca;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.admin-appointment-save-alert.is-success {
+  border-color: #dce6ef;
+  color: #137a6b;
+  background: #eef3f7;
+}
+
+.admin-modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+@media (max-width: 680px) {
+  .admin-queue-appointment-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-queue-appointment-header .admin-appointment-badges {
+    flex-wrap: wrap;
+  }
+
+  .admin-queue-appointment-card > .admin-action-button {
+    justify-self: stretch;
+  }
+
+  .admin-modal-footer-actions {
+    flex-wrap: wrap;
+  }
+}
