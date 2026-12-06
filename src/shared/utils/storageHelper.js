@@ -1,4 +1,7 @@
-import { supabase } from "../../config/supabaseClient";
+import {
+  supabase,
+  supabaseConfigurationError,
+} from "../../config/supabaseClient";
 
 const bucketsPermitidos = new Set([
   "avatars",
@@ -9,7 +12,7 @@ const bucketsPermitidos = new Set([
 
 export async function subirImagen(archivo, bucket) {
   if (!supabase) {
-    throw new Error("Las credenciales de Supabase no estan configuradas en el archivo .env.");
+    throw new Error(supabaseConfigurationError);
   }
 
   if (!bucketsPermitidos.has(bucket)) {
