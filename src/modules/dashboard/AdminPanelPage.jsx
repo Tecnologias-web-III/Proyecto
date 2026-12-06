@@ -11,6 +11,7 @@ import {
   Timestamp,
   collection,
   doc,
+  deleteField,
   deleteDoc,
   getDocs,
   getDoc,
@@ -5485,6 +5486,16 @@ function GestionConsultaClinica({
   const [paginaMedicamentos, setPaginaMedicamentos] = useState(1);
   const [paginaMedicamentosActuales, setPaginaMedicamentosActuales] = useState(1);
   const [tabAtencion, setTabAtencion] = useState("signos");
+  const [vinculosFamiliares, setVinculosFamiliares] = useState([]);
+  const [encargadoCasoActivo, setEncargadoCasoActivo] = useState(cita.encargadoCaso || null);
+  const [tipoVinculoNuevo, setTipoVinculoNuevo] = useState("Encargado / Hijo");
+  const [nombreVinculoNuevo, setNombreVinculoNuevo] = useState("");
+  const [cedulaVinculoNuevo, setCedulaVinculoNuevo] = useState("");
+  const [parentescoVinculoNuevo, setParentescoVinculoNuevo] = useState("");
+  const [telefonoVinculoNuevo, setTelefonoVinculoNuevo] = useState("");
+  const [guardandoVinculo, setGuardandoVinculo] = useState(false);
+  const [avisoVinculo, setAvisoVinculo] = useState("");
+  const [errorVinculo, setErrorVinculo] = useState("");
   const [diagnostico, setDiagnostico] = useState("");
   const [archivoEvidencia, setArchivoEvidencia] = useState(null);
   const [vistaPreviaEvidencia, setVistaPreviaEvidencia] = useState("");
@@ -5591,6 +5602,9 @@ function GestionConsultaClinica({
           nombre: perfilTitular.nombre || cita.usuarioNombre || cita.nombrePaciente || "Titular",
           correo: perfilTitular.correo || cita.usuarioCorreo || cita.correo || "",
         });
+        setVinculosFamiliares(Array.isArray(perfilTitular.vinculosFamiliares)
+          ? perfilTitular.vinculosFamiliares.filter((vinculo) => vinculo && typeof vinculo === "object")
+          : []);
         setPeso(antropometria.peso);
         setEstaturaCm(antropometria.estatura);
       } catch (cargaError) {
@@ -5680,6 +5694,157 @@ function GestionConsultaClinica({
       setAvisoMedicamentos({ error: true, texto: errorReactivacion.message || "No se pudo reactivar el medicamento." });
     } finally {
       setGuardandoMedicamentoId("");
+    }
+  }
+
+  async function guardarVinculoEnExpediente() {
+    if (guardandoVinculo) return;
+    const vinculo = {
+      tipoVinculo: tipoVinculoNuevo,
+      nombre: nombreVinculoNuevo.trim(),
+      cedula: cedulaVinculoNuevo.trim(),
+      parentesco: parentescoVinculoNuevo.trim(),
+      telefono: telefonoVinculoNuevo.trim(),
+    };
+    if (!db || !pacienteUid || !cita.id) {
+      setErrorVinculo("No se pudo identificar al paciente o la cita.");
+      return;
+    }
+    if (!vinculo.nombre || !vinculo.cedula || !vinculo.parentesco || !vinculo.telefono) {
+      setErrorVinculo("Completa nombre, cédula, parentesco y teléfono.");
+      return;
+    }
+    const encargadoCaso = {
+      nombre: vinculo.nombre,
+      parentesco: vinculo.parentesco,
+      telefono: vinculo.telefono,
+      tipoVinculo: vinculo.tipoVinculo,
+    };
+    const usuarioRef = doc(db, "usuarios", pacienteUid);
+    const citaRef = doc(db, "citas_nutricionales", cita.id);
+    setGuardandoVinculo(true);
+    setAvisoVinculo("");
+    setErrorVinculo("");
+    try {
+      const vinculosActualizados = await runTransaction(db, async (transaction) => {
+        const usuarioSnapshot = await transaction.get(usuarioRef);
+        const citaSnapshot = await transaction.get(citaRef);
+        if (!usuarioSnapshot.exists() || !citaSnapshot.exists()) {
+          throw new Error("El perfil del paciente o la cita ya no están disponibles.");
+        }
+        const citaActual = citaSnapshot.data();
+        if ((citaActual.usuarioId || citaActual.userId) !== pacienteUid) {
+          throw new Error("La cita no corresponde al paciente seleccionado.");
+        }
+        const existentes = Array.isArray(usuarioSnapshot.data().vinculosFamiliares)
+          ? usuarioSnapshot.data().vinculosFamiliares
+          : [];
+        const siguientes = [
+          ...existentes.filter((actual) => String(actual?.cedula || "").trim() !== vinculo.cedula),
+          vinculo,
+        ];
+        transaction.update(usuarioRef, {
+          vinculosFamiliares: siguientes,
+          actualizadoEn: serverTimestamp(),
+        });
+        transaction.update(citaRef, {
+          encargadoCaso,
+          actualizadoEn: serverTimestamp(),
+        });
+        return siguientes;
+      });
+      setVinculosFamiliares(vinculosActualizados);
+      setEncargadoCasoActivo(encargadoCaso);
+      setAvisoVinculo("El vínculo se guardó en el perfil y en esta cita.");
+      setNombreVinculoNuevo("");
+      setCedulaVinculoNuevo("");
+      setParentescoVinculoNuevo("");
+      setTelefonoVinculoNuevo("");
+    } catch (errorGuardar) {
+      setErrorVinculo(errorGuardar.message || "No se pudo guardar el vínculo en el expediente.");
+    } finally {
+      setGuardandoVinculo(false);
+    }
+  }
+
+  async function vincularExistenteEnCaso(vinculo) {
+    if (guardandoVinculo || !db || !pacienteUid || !cita.id) return;
+    const encargadoCaso = {
+      nombre: String(vinculo.nombre || "").trim(),
+      parentesco: String(vinculo.parentesco || "").trim(),
+      telefono: String(vinculo.telefono || "").trim(),
+      tipoVinculo: vinculo.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Encargado / Hijo",
+    };
+    if (!encargadoCaso.nombre || !encargadoCaso.parentesco || !encargadoCaso.telefono) {
+      setErrorVinculo("El vínculo guardado no contiene nombre, parentesco y teléfono.");
+      return;
+    }
+    const citaRef = doc(db, "citas_nutricionales", cita.id);
+    setGuardandoVinculo(true);
+    setAvisoVinculo("");
+    setErrorVinculo("");
+    try {
+      await runTransaction(db, async (transaction) => {
+        const citaSnapshot = await transaction.get(citaRef);
+        if (!citaSnapshot.exists()) throw new Error("La cita ya no está disponible.");
+        const citaActual = citaSnapshot.data();
+        if ((citaActual.usuarioId || citaActual.userId) !== pacienteUid) {
+          throw new Error("La cita no corresponde al paciente seleccionado.");
+        }
+        transaction.update(citaRef, { encargadoCaso, actualizadoEn: serverTimestamp() });
+      });
+      setEncargadoCasoActivo(encargadoCaso);
+      setAvisoVinculo("El vínculo se asoció a esta cita.");
+    } catch (errorVincular) {
+      setErrorVinculo(errorVincular.message || "No se pudo asociar el vínculo a esta cita.");
+    } finally {
+      setGuardandoVinculo(false);
+    }
+  }
+
+  async function quitarVinculoDelPaciente(vinculo) {
+    if (guardandoVinculo || !db || !pacienteUid || !cita.id) return;
+    const usuarioRef = doc(db, "usuarios", pacienteUid);
+    const citaRef = doc(db, "citas_nutricionales", cita.id);
+    setGuardandoVinculo(true);
+    setAvisoVinculo("");
+    setErrorVinculo("");
+    try {
+      const vinculosActualizados = await runTransaction(db, async (transaction) => {
+        const usuarioSnapshot = await transaction.get(usuarioRef);
+        const citaSnapshot = await transaction.get(citaRef);
+        if (!usuarioSnapshot.exists() || !citaSnapshot.exists()) {
+          throw new Error("El perfil del paciente o la cita ya no están disponibles.");
+        }
+        const existentes = Array.isArray(usuarioSnapshot.data().vinculosFamiliares)
+          ? usuarioSnapshot.data().vinculosFamiliares
+          : [];
+        const siguientes = existentes.filter((actual) =>
+          String(actual?.cedula || "").trim() !== String(vinculo.cedula || "").trim());
+        transaction.update(usuarioRef, {
+          vinculosFamiliares: siguientes,
+          actualizadoEn: serverTimestamp(),
+        });
+        const encargadoActual = citaSnapshot.data().encargadoCaso;
+        const correspondeCaso = encargadoActual
+          && encargadoActual.nombre === vinculo.nombre
+          && encargadoActual.parentesco === vinculo.parentesco
+          && encargadoActual.telefono === vinculo.telefono;
+        if (correspondeCaso) {
+          transaction.update(citaRef, {
+            encargadoCaso: deleteField(),
+            actualizadoEn: serverTimestamp(),
+          });
+        }
+        return { vinculos: siguientes, quitarCaso: Boolean(correspondeCaso) };
+      });
+      setVinculosFamiliares(vinculosActualizados.vinculos);
+      if (vinculosActualizados.quitarCaso) setEncargadoCasoActivo(null);
+      setAvisoVinculo("El vínculo se quitó del perfil del paciente.");
+    } catch (errorQuitar) {
+      setErrorVinculo(errorQuitar.message || "No se pudo quitar el vínculo del perfil.");
+    } finally {
+      setGuardandoVinculo(false);
     }
   }
 
@@ -5840,9 +6005,9 @@ function GestionConsultaClinica({
             {" · "}
             {cita.horaConfirmada || cita.horaExacta || cita.horaDeseada || cita.horaAsignada || cita.horaCita || "—"}
           </span>
-          {cita.encargadoCaso?.nombre && (
+          {encargadoCasoActivo?.nombre && (
             <span className="admin-clinical-case-contact">
-              Encargado en caso: {[cita.encargadoCaso.nombre, cita.encargadoCaso.parentesco, cita.encargadoCaso.telefono].filter(Boolean).join(" · ")}
+              Encargado: {[encargadoCasoActivo.nombre, encargadoCasoActivo.parentesco].filter(Boolean).join(" · ")}
             </span>
           )}
         </div>
@@ -5875,7 +6040,19 @@ function GestionConsultaClinica({
         >
           Receta y Medicamentos
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="admin-clinical-tab-vinculo"
+          aria-selected={tabAtencion === "vinculo"}
+          aria-controls="admin-clinical-panel-vinculo"
+          className={tabAtencion === "vinculo" ? "is-active" : ""}
+          onClick={() => setTabAtencion("vinculo")}
+        >
+          Encargado / Adulto Mayor
+        </button>
       </nav>
+        {tabAtencion !== "vinculo" && (
         <section className="admin-clinical-section admin-clinical-patient-column">
         {tabAtencion === "signos" && (
           <div className="admin-clinical-signs-panel" id="admin-clinical-panel-signos" role="tabpanel" aria-labelledby="admin-clinical-tab-signos">
@@ -6015,6 +6192,75 @@ function GestionConsultaClinica({
           </section>
           )}
         </section>
+        )}
+
+        {tabAtencion === "vinculo" && (
+          <div className="admin-clinical-family-grid" id="admin-clinical-panel-vinculo" role="tabpanel" aria-labelledby="admin-clinical-tab-vinculo">
+            <section className="admin-clinical-section admin-clinical-family-form-panel">
+              <div className="admin-section-heading">
+                <div>
+                  <h3>Registrar / Vincular al caso</h3>
+                  <p>Guarda el vínculo en el perfil y asócialo a la consulta actual.</p>
+                </div>
+              </div>
+              <div className="admin-clinical-family-fields">
+                <label>Tipo de vínculo
+                  <select value={tipoVinculoNuevo} onChange={(event) => setTipoVinculoNuevo(event.target.value)} disabled={guardandoVinculo}>
+                    <option value="Encargado / Hijo">Encargado / Hijo</option>
+                    <option value="Adulto Mayor">Adulto Mayor</option>
+                  </select>
+                </label>
+                <label>Nombre completo
+                  <input value={nombreVinculoNuevo} maxLength={120} onChange={(event) => setNombreVinculoNuevo(event.target.value)} disabled={guardandoVinculo} />
+                </label>
+                <label>Cédula
+                  <input value={cedulaVinculoNuevo} maxLength={30} onChange={(event) => setCedulaVinculoNuevo(event.target.value)} disabled={guardandoVinculo} />
+                </label>
+                <label>Parentesco
+                  <input value={parentescoVinculoNuevo} maxLength={60} onChange={(event) => setParentescoVinculoNuevo(event.target.value)} disabled={guardandoVinculo} />
+                </label>
+                <label>Teléfono
+                  <input type="tel" value={telefonoVinculoNuevo} maxLength={30} onChange={(event) => setTelefonoVinculoNuevo(event.target.value)} disabled={guardandoVinculo} />
+                </label>
+              </div>
+              {errorVinculo && <p className="admin-error" role="alert">{errorVinculo}</p>}
+              {avisoVinculo && <p className="admin-success" role="status">{avisoVinculo}</p>}
+              <button type="button" className="admin-action-button" onClick={guardarVinculoEnExpediente} disabled={guardandoVinculo}>
+                {guardandoVinculo ? "Guardando vínculo…" : "Guardar vínculo en expediente"}
+              </button>
+            </section>
+            <section className="admin-clinical-section admin-clinical-family-list-panel">
+              <div className="admin-section-heading">
+                <div>
+                  <h3>Vínculos registrados del paciente</h3>
+                  <p>Selecciona uno para vincularlo a esta consulta o quítalo del perfil.</p>
+                </div>
+              </div>
+              {vinculosFamiliares.length === 0 ? (
+                <p className="admin-clinical-empty">No hay vínculos registrados en el perfil.</p>
+              ) : (
+                <ul className="admin-clinical-family-list">
+                  {vinculosFamiliares.map((vinculo, indice) => (
+                    <li key={`${vinculo.cedula || vinculo.nombre}-${indice}`}>
+                      <div className="admin-clinical-family-details">
+                        <strong>{vinculo.nombre || "Sin nombre"} · {vinculo.tipoVinculo || "Encargado / Hijo"}</strong>
+                        <span>{[vinculo.cedula, vinculo.parentesco, vinculo.telefono].filter(Boolean).join(" · ")}</span>
+                      </div>
+                      <div className="admin-clinical-family-actions">
+                        <button type="button" className="admin-action-button" onClick={() => vincularExistenteEnCaso(vinculo)} disabled={guardandoVinculo}>
+                          Vincular a esta consulta
+                        </button>
+                        <button type="button" className="admin-cancel-button" onClick={() => quitarVinculoDelPaciente(vinculo)} disabled={guardandoVinculo}>
+                          Quitar
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
 
         {tabAtencion === "medicamentos" && (
         <section className="admin-clinical-section admin-clinical-medication-column" id="admin-clinical-panel-medicamentos" role="tabpanel" aria-labelledby="admin-clinical-tab-medicamentos">

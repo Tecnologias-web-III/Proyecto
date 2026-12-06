@@ -254,7 +254,6 @@
 }
 
 .profile-security-section,
-.profile-family-links,
 .profile-page .account-management {
   display: grid;
   min-width: 0;
@@ -263,109 +262,6 @@
   border: 1px solid #dce6ef;
   border-radius: 12px;
   background: #ffffff;
-}
-
-.profile-family-links-heading h2 {
-  margin: 0;
-  color: #114b72;
-  font-size: 1.05rem;
-}
-
-.profile-family-links-heading p {
-  margin: 0.3rem 0 0;
-  color: #114b72;
-  font-size: 0.84rem;
-}
-
-.profile-family-links-list {
-  display: grid;
-  gap: 0.45rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.profile-family-links-list li {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.55rem;
-  padding: 0.55rem;
-  border: 1px solid #dce6ef;
-  border-radius: 8px;
-  background: #eef3f7;
-}
-
-.profile-family-link-details {
-  display: grid;
-  min-width: 0;
-  gap: 0.15rem;
-  color: #114b72;
-}
-
-.profile-family-link-details span {
-  overflow-wrap: anywhere;
-  font-size: 0.76rem;
-}
-
-.profile-family-link-actions,
-.profile-family-link-form-actions {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.profile-family-link-actions .profile-close-button,
-.profile-family-link-form-actions .profile-close-button {
-  min-height: 34px;
-  padding: 0.35rem 0.55rem;
-  font-size: 0.78rem;
-}
-
-.profile-family-link-form {
-  display: grid;
-  gap: 0.65rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid #dce6ef;
-}
-
-.profile-family-link-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-}
-
-.profile-family-link-fields .form-group {
-  display: grid;
-  min-width: 0;
-  gap: 0.25rem;
-  color: #114b72;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.profile-family-link-fields input,
-.profile-family-link-fields select {
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  padding: 0.45rem 0.55rem;
-  border: 1px solid #dce6ef;
-  border-radius: 8px;
-  color: #114b72;
-  background: #ffffff;
-  font: inherit;
-}
-
-.profile-family-link-form-actions {
-  align-items: center;
-}
-
-.profile-family-link-form-actions .btn-primary {
-  min-height: 36px;
-  padding: 0.4rem 0.7rem;
 }
 
 .profile-page .account-management {
@@ -467,15 +363,6 @@
 
   .profile-page .form-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-family-link-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-family-links-list li {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .profile-avatar-section {

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import {
   EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateProfile,
 } from "firebase/auth";
-import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { auth, db } from "../../config/firebaseConfig";
 import { subirImagen } from "../../shared/utils/storageHelper";
@@ -29,17 +29,6 @@ export function ProfilePage() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const [vinculosFamiliares, setVinculosFamiliares] = useState([]);
-  const [tipoVinculo, setTipoVinculo] = useState("Hijo / Encargado");
-  const [nombreVinculo, setNombreVinculo] = useState("");
-  const [cedulaVinculo, setCedulaVinculo] = useState("");
-  const [parentescoVinculo, setParentescoVinculo] = useState("");
-  const [telefonoVinculo, setTelefonoVinculo] = useState("");
-  const [correoVinculo, setCorreoVinculo] = useState("");
-  const [indiceVinculoEditando, setIndiceVinculoEditando] = useState(null);
-  const [guardandoVinculos, setGuardandoVinculos] = useState(false);
-  const [mensajeVinculos, setMensajeVinculos] = useState("");
-  const [errorVinculos, setErrorVinculos] = useState("");
   const [contrasenaActual, setContrasenaActual] = useState("");
   const [contrasenaNueva, setContrasenaNueva] = useState("");
   const [confirmacionContrasena, setConfirmacionContrasena] = useState("");
@@ -60,95 +49,8 @@ export function ProfilePage() {
       setTelefono(userData.telefono || "");
       setCanton(userData.canton || "Orotina");
       setPreviewUrl(userData.photoURL || user?.photoURL || "");
-      setVinculosFamiliares(Array.isArray(userData.vinculosFamiliares) ? userData.vinculosFamiliares : []);
     }
   }, [userData, user]);
-
-  function limpiarFormularioVinculo() {
-    setTipoVinculo("Hijo / Encargado");
-    setNombreVinculo("");
-    setCedulaVinculo("");
-    setParentescoVinculo("");
-    setTelefonoVinculo("");
-    setCorreoVinculo("");
-    setIndiceVinculoEditando(null);
-  }
-
-  function editarVinculo(vinculo, indice) {
-    setTipoVinculo(vinculo.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado");
-    setNombreVinculo(vinculo.nombre || "");
-    setCedulaVinculo(vinculo.cedula || "");
-    setParentescoVinculo(vinculo.parentesco || "");
-    setTelefonoVinculo(vinculo.telefono || "");
-    setCorreoVinculo(vinculo.correo || "");
-    setIndiceVinculoEditando(indice);
-    setMensajeVinculos("");
-    setErrorVinculos("");
-  }
-
-  async function guardarVinculoFamiliar(event) {
-    event.preventDefault();
-    if (!user?.uid || guardandoVinculos) return;
-    const nuevoVinculo = {
-      tipoVinculo,
-      nombre: nombreVinculo.trim(),
-      cedula: cedulaVinculo.trim(),
-      parentesco: parentescoVinculo.trim(),
-      telefono: telefonoVinculo.trim(),
-      correo: tipoVinculo === "Hijo / Encargado" ? correoVinculo.trim() : "",
-    };
-    if (!nuevoVinculo.nombre || !nuevoVinculo.cedula || !nuevoVinculo.parentesco || !nuevoVinculo.telefono) {
-      setErrorVinculos("Completa nombre, cédula, parentesco y teléfono.");
-      return;
-    }
-    if (nuevoVinculo.tipoVinculo === "Hijo / Encargado" && nuevoVinculo.correo
-      && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevoVinculo.correo)) {
-      setErrorVinculos("Ingresa un correo válido.");
-      return;
-    }
-    setGuardandoVinculos(true);
-    setMensajeVinculos("");
-    setErrorVinculos("");
-    try {
-      const actualizados = vinculosFamiliares.slice();
-      if (indiceVinculoEditando === null) actualizados.push(nuevoVinculo);
-      else actualizados[indiceVinculoEditando] = nuevoVinculo;
-      await setDoc(doc(db, "usuarios", user.uid), {
-        vinculosFamiliares: actualizados,
-        actualizadoEn: serverTimestamp(),
-      }, { merge: true });
-      setVinculosFamiliares(actualizados);
-      limpiarFormularioVinculo();
-      setMensajeVinculos(indiceVinculoEditando === null ? "Vínculo guardado." : "Vínculo actualizado.");
-      await refreshUserData();
-    } catch (errorGuardar) {
-      setErrorVinculos(errorGuardar.message || "No se pudo guardar el vínculo familiar.");
-    } finally {
-      setGuardandoVinculos(false);
-    }
-  }
-
-  async function quitarVinculoFamiliar(indice) {
-    if (!user?.uid || guardandoVinculos) return;
-    setGuardandoVinculos(true);
-    setMensajeVinculos("");
-    setErrorVinculos("");
-    try {
-      const actualizados = vinculosFamiliares.filter((_, posicion) => posicion !== indice);
-      await setDoc(doc(db, "usuarios", user.uid), {
-        vinculosFamiliares: actualizados,
-        actualizadoEn: serverTimestamp(),
-      }, { merge: true });
-      setVinculosFamiliares(actualizados);
-      if (indiceVinculoEditando === indice) limpiarFormularioVinculo();
-      setMensajeVinculos("Vínculo quitado.");
-      await refreshUserData();
-    } catch (errorGuardar) {
-      setErrorVinculos(errorGuardar.message || "No se pudo quitar el vínculo familiar.");
-    } finally {
-      setGuardandoVinculos(false);
-    }
-  }
 
   useEffect(
     () => () => {
@@ -424,77 +326,6 @@ export function ProfilePage() {
           </section>
 
           <aside className="profile-account-column">
-            {!esAdmin && (
-              <section className="profile-family-links" aria-labelledby="profile-family-links-title">
-                <div className="profile-family-links-heading">
-                  <div>
-                    <h2 id="profile-family-links-title">Hijo, Encargado o Adulto Mayor Vinculado</h2>
-                    <p>Registra familiares que pueden acompañar y dar seguimiento a tus casos.</p>
-                  </div>
-                </div>
-                {vinculosFamiliares.length > 0 && (
-                  <ul className="profile-family-links-list">
-                    {vinculosFamiliares.map((vinculo, indice) => (
-                      <li key={`${vinculo.cedula || vinculo.nombre}-${indice}`}>
-                        <div className="profile-family-link-details">
-                          <strong>{vinculo.nombre || "Familiar"} · {vinculo.tipoVinculo || "Hijo / Encargado"}</strong>
-                          <span>
-                            {[vinculo.parentesco, vinculo.cedula, vinculo.telefono, vinculo.correo].filter(Boolean).join(" · ")}
-                          </span>
-                        </div>
-                        <div className="profile-family-link-actions">
-                          <button type="button" className="profile-close-button" disabled={guardandoVinculos} onClick={() => editarVinculo(vinculo, indice)}>
-                            Editar
-                          </button>
-                          <button type="button" className="profile-close-button" disabled={guardandoVinculos} onClick={() => quitarVinculoFamiliar(indice)}>
-                            Quitar
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <form className="profile-family-link-form" onSubmit={guardarVinculoFamiliar}>
-                  <div className="profile-family-link-fields">
-                    <label className="form-group">Tipo de vínculo
-                      <select value={tipoVinculo} onChange={(event) => setTipoVinculo(event.target.value)} disabled={guardandoVinculos}>
-                        <option value="Hijo / Encargado">Hijo / Encargado</option>
-                        <option value="Adulto Mayor">Adulto Mayor a cargo</option>
-                      </select>
-                    </label>
-                    <label className="form-group">Nombre
-                      <input value={nombreVinculo} onChange={(event) => setNombreVinculo(event.target.value)} maxLength={120} required disabled={guardandoVinculos} />
-                    </label>
-                    <label className="form-group">Cédula
-                      <input value={cedulaVinculo} onChange={(event) => setCedulaVinculo(event.target.value)} maxLength={30} required disabled={guardandoVinculos} />
-                    </label>
-                    <label className="form-group">Parentesco
-                      <input value={parentescoVinculo} onChange={(event) => setParentescoVinculo(event.target.value)} maxLength={60} required disabled={guardandoVinculos} />
-                    </label>
-                    <label className="form-group">Teléfono
-                      <input type="tel" value={telefonoVinculo} onChange={(event) => setTelefonoVinculo(event.target.value)} maxLength={30} required disabled={guardandoVinculos} />
-                    </label>
-                    {tipoVinculo === "Hijo / Encargado" && (
-                      <label className="form-group">Correo
-                        <input type="email" value={correoVinculo} onChange={(event) => setCorreoVinculo(event.target.value)} maxLength={120} disabled={guardandoVinculos} />
-                      </label>
-                    )}
-                  </div>
-                  {mensajeVinculos && <p className="profile-form-message" role="status">{mensajeVinculos}</p>}
-                  {errorVinculos && <p className="profile-form-message is-error" role="alert">{errorVinculos}</p>}
-                  <div className="profile-family-link-form-actions">
-                    <button type="submit" className="btn-primary" disabled={guardandoVinculos}>
-                      {guardandoVinculos ? "Guardando…" : indiceVinculoEditando === null ? "Agregar vínculo" : "Guardar cambios"}
-                    </button>
-                    {indiceVinculoEditando !== null && (
-                      <button type="button" className="profile-close-button" disabled={guardandoVinculos} onClick={limpiarFormularioVinculo}>
-                        Cancelar edición
-                      </button>
-                    )}
-                  </div>
-                </form>
-              </section>
-            )}
             <section className="profile-security-section" aria-labelledby="profile-security-title">
               <h2 id="profile-security-title">Seguridad y Contraseña</h2>
               {cuentaGoogle ? (
