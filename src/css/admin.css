@@ -1447,8 +1447,7 @@
 }
 
 .admin-prescription-issued {
-  max-height: 48rem;
-  overflow-y: auto;
+  min-width: 0;
 }
 
 .admin-clinical-alert {
@@ -2982,9 +2981,9 @@
 
   .admin-modal.admin-case-modal {
     width: 94%;
-    max-width: 860px;
-    max-height: 90vh;
-    overflow-y: auto;
+    max-width: 960px;
+    max-height: none;
+    overflow: visible;
     padding: 0;
     border-radius: 14px;
     background: #ffffff;
@@ -3020,8 +3019,8 @@
   }
 
   .admin-case-modal .admin-case-columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    gap: 1.25rem;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
     padding: 1.25rem 1.5rem;
   }
 
@@ -3553,6 +3552,24 @@
   background: #ffffff;
 }
 
+.admin-agenda-slot.is-selectable {
+  color: #114b72;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.admin-agenda-slot.is-selectable:enabled:hover,
+.admin-agenda-slot.is-selectable:enabled:focus-visible {
+  border-color: #137a6b;
+  outline: 2px solid #137a6b;
+  outline-offset: 2px;
+}
+
+.admin-agenda-slot.is-selectable:disabled {
+  cursor: not-allowed;
+}
+
 .admin-agenda-slot > strong {
   color: #114b72;
 }
@@ -3569,6 +3586,33 @@
 
 .admin-agenda-slot.is-busy .admin-agenda-slot-status {
   color: #114b72;
+}
+
+.admin-agenda-assignment-picker {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 42rem;
+  margin: 0.75rem 0;
+  color: #114b72;
+}
+
+.admin-agenda-assignment-picker label {
+  font-weight: 700;
+}
+
+.admin-agenda-assignment-picker select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #114b72;
+}
+
+.admin-agenda-assignment-picker > span {
+  color: #137a6b;
+  font-size: 0.85rem;
 }
 
 .admin-account-card-meta {
@@ -3679,19 +3723,190 @@
   background: #ffffff;
 }
 
+.admin-modal.admin-doctor-turns-modal {
+  width: min(100%, 760px);
+  max-height: none;
+  overflow: visible;
+}
+
+.admin-doctor-hours-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.admin-agenda-hour-slot {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 8.5rem;
+  border-color: #dce6ef;
+  color: #114b72;
+  background: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.admin-agenda-hour-slot:hover,
+.admin-agenda-hour-slot:focus-visible {
+  border-color: #137a6b;
+  outline: 2px solid #137a6b;
+  outline-offset: 2px;
+}
+
+.admin-agenda-hour-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.admin-agenda-hour-heading strong {
+  color: #114b72;
+  font-size: 1rem;
+}
+
+.admin-agenda-hour-heading > span {
+  color: #137a6b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.admin-agenda-hour-assignments {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.admin-agenda-hour-assignment,
+.admin-agenda-hour-empty {
+  display: block;
+  color: #114b72;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-agenda-hour-assignment {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+}
+
+.admin-doctor-turn-details {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.admin-doctor-turn-status {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid #137a6b;
+  border-radius: 999px;
+  color: #137a6b;
+  background: #eef3f7;
+  font-size: 0.7rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admin-doctor-turn-status.is-occupied {
+  border-color: #114b72;
+  color: #114b72;
+  background: #ffffff;
+}
+
+.admin-doctor-turns-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.admin-doctor-turns-form label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: #114b72;
+  font-weight: 700;
+}
+
+.admin-doctor-turns-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #114b72;
+  font: inherit;
+}
+
+.admin-doctor-turns-form > button {
+  grid-column: 1 / -1;
+}
+
+.admin-doctor-turns-assignments {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #dce6ef;
+}
+
+.admin-doctor-turns-assignments h3 {
+  margin: 0;
+  color: #114b72;
+  font-size: 1rem;
+}
+
+.admin-doctor-turns-assignments ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-doctor-turns-assignments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #dce6ef;
+  border-radius: 9px;
+  background: #eef3f7;
+  color: #114b72;
+}
+
+.admin-doctor-turns-assignments li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .admin-doctor-turns-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .admin-modal.admin-clinical-modal {
-  width: min(100%, 980px);
+  width: min(100%, 960px);
 }
 
 .admin-clinical-workflow {
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 .admin-clinical-section {
   display: grid;
   gap: 1rem;
   padding: clamp(0.9rem, 2vw, 1.2rem);
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce6ef;
   border-radius: 12px;
   background: #ffffff;
 }
@@ -3722,7 +3937,7 @@
 .admin-clinical-patient-summary > div {
   min-width: 0;
   padding: 0.65rem 0.75rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce6ef;
   border-radius: 10px;
   background: #eef3f7;
 }
@@ -3743,6 +3958,13 @@
   overflow-wrap: anywhere;
 }
 
+.admin-clinical-patient-summary .is-wide dd {
+  max-width: min(340px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .admin-clinical-allergies.is-warning {
   border-left: 4px solid #137a6b;
 }
@@ -3761,7 +3983,7 @@
   min-height: 42px;
   align-items: center;
   padding: 0.6rem 0.7rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #dce6ef;
   border-radius: 9px;
   color: #137a6b;
   background: #eef3f7;
@@ -3784,7 +4006,7 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce6ef;
   border-radius: 10px;
   background: #eef3f7;
 }
@@ -3794,7 +4016,7 @@
   width: min(100%, 280px);
   max-height: 220px;
   object-fit: contain;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #dce6ef;
   border-radius: 9px;
   background: #ffffff;
 }
@@ -3882,9 +4104,9 @@
 }
 
 .admin-account-card {
-  grid-template-columns: minmax(220px, 2fr) minmax(200px, 1.8fr) 110px 120px;
+  grid-template-columns: minmax(200px, 2fr) minmax(200px, 1.8fr) 100px minmax(210px, 1.5fr);
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   border-color: #dce6ef;
 }
 
@@ -3906,8 +4128,23 @@
 }
 
 .admin-account-card-action {
-  width: 100%;
+  flex: 1 1 auto;
   min-width: 0;
+}
+
+.admin-account-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.admin-account-card-delete {
+  flex: 0 1 auto;
+  min-width: max-content;
+  border-color: #dce6ef;
+  color: #114b72;
+  background: #eef3f7;
 }
 
 .admin-appointment-card {
@@ -3968,11 +4205,23 @@
   text-align: right;
 }
 
+.admin-pharmacy-alert-reason {
+  color: #137a6b;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
 .admin-pharmacy-inventory-entry .admin-stock-critical,
 .admin-pharmacy-inventory-entry .admin-stock-sufficient {
   display: inline-flex;
   align-items: center;
   width: fit-content;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.admin-pharmacy-inventory-side .admin-action-button {
+  width: auto;
   max-width: 100%;
   white-space: nowrap;
 }
@@ -3992,7 +4241,7 @@
   }
 
   .admin-account-card-status,
-  .admin-account-card-action {
+  .admin-account-card-actions {
     justify-self: start;
   }
 }
@@ -4454,9 +4703,9 @@
 
 .admin-clinical-workflow {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   align-items: start;
-  gap: 1.25rem;
+  gap: 1rem;
   min-width: 0;
 }
 
@@ -4498,12 +4747,9 @@
 
 .admin-clinical-medication-list {
   display: flex;
-  max-height: 195px;
   min-width: 0;
   flex-direction: column;
   gap: 0.6rem;
-  overflow-y: auto;
-  padding-right: 0.25rem;
 }
 
 .admin-clinical-medication-entry {
@@ -4641,4 +4887,521 @@
   .admin-clinical-renewal-actions .admin-action-button {
     flex: 1 1 100%;
   }
+}
+
+.admin-municipal-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #dce6ef;
+}
+
+.admin-municipal-subtab {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-municipal-subtab.is-active {
+  border-color: #114b72;
+  color: #ffffff;
+  background: #114b72;
+}
+
+.admin-municipal-subtab b {
+  display: inline-flex;
+  min-width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  color: #114b72;
+  background: #eef3f7;
+  font-size: 0.78rem;
+}
+
+.admin-municipal-subtab.is-active b {
+  color: #114b72;
+  background: #ffffff;
+}
+
+.admin-case-title-assignment {
+  display: contents;
+}
+
+.admin-municipal-case-table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: visible;
+}
+
+.admin-case-table.is-municipal .admin-municipal-case-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.admin-case-table.is-municipal .admin-municipal-case-title > strong {
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.admin-case-table.is-municipal .admin-assignment-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.admin-case-table.is-municipal .admin-case-state-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.admin-case-table.is-municipal:not(.is-closed) .admin-row-actions {
+  align-items: flex-start;
+}
+
+.admin-case-table.is-municipal:not(.is-closed) .admin-row-actions > .admin-action-detail {
+  display: inline-flex;
+  width: auto;
+  min-width: max-content;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.85rem;
+  white-space: nowrap;
+}
+
+@media (min-width: 641px) {
+  .admin-case-table.is-municipal:not(.is-closed) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .admin-case-table.is-municipal:not(.is-closed) thead,
+  .admin-case-table.is-municipal:not(.is-closed) tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-case-table.is-municipal:not(.is-closed) tr {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .admin-case-table.is-municipal:not(.is-closed) th,
+  .admin-case-table.is-municipal:not(.is-closed) td {
+    width: auto !important;
+    min-width: 0;
+    padding: 0.65rem 0.4rem;
+    vertical-align: middle;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-municipal-subtab {
+    flex: 1 1 100%;
+  }
+
+  .admin-case-table.is-municipal:not(.is-closed) .admin-row-actions {
+    width: auto;
+    max-width: 100%;
+  }
+
+  .admin-case-table.is-municipal:not(.is-closed) .admin-row-actions > .admin-action-detail {
+    width: auto;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+}
+
+.admin-case-list-description,
+.admin-queue-patient .admin-queue-motive,
+.admin-doctor-motive {
+  display: block;
+  max-width: min(340px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-modal.admin-case-modal,
+.admin-modal.admin-clinical-modal {
+  max-height: none;
+  overflow: visible;
+}
+
+.admin-modal.admin-clinical-modal {
+  width: min(100%, 980px);
+  padding: 0.9rem 1.25rem;
+}
+
+.admin-clinical-workflow {
+  display: grid;
+  width: 100%;
+  max-width: 980px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  margin: 0 auto;
+}
+
+.admin-clinical-workflow > .admin-clinical-summary,
+.admin-clinical-workflow > .admin-clinical-tabs,
+.admin-clinical-workflow > .admin-clinical-footer,
+.admin-clinical-workflow > .admin-error {
+  grid-column: 1 / -1;
+}
+
+.admin-clinical-summary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #dce6ef;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #114b72;
+}
+
+.admin-clinical-summary-patient {
+  display: grid;
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: 0.15rem;
+}
+
+.admin-clinical-summary-patient strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-clinical-summary-patient span {
+  color: #114b72;
+  font-size: 0.78rem;
+}
+
+.admin-clinical-summary .admin-priority {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-color: #dce6ef !important;
+  color: #114b72 !important;
+  background: #eef3f7 !important;
+}
+
+.admin-clinical-allergy-summary {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 260px;
+  gap: 0.15rem;
+  padding-left: 0.7rem;
+  border-left: 1px solid #dce6ef;
+  color: #114b72;
+  font-size: 0.76rem;
+}
+
+.admin-clinical-allergy-summary span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-tabs {
+  display: flex;
+  gap: 0.5rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid #dce6ef;
+}
+
+.admin-clinical-tabs button {
+  min-height: 38px;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-clinical-tabs button.is-active {
+  border-color: #114b72;
+  color: #ffffff;
+  background: #114b72;
+}
+
+.admin-clinical-workflow > .admin-clinical-section {
+  grid-column: auto;
+  grid-row: auto;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.65rem;
+  border-color: #dce6ef;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.admin-clinical-workflow input:not([type="file"]),
+.admin-clinical-workflow select,
+.admin-clinical-workflow textarea {
+  border-color: #dce6ef;
+  color: #114b72;
+  background: #ffffff;
+}
+
+.admin-clinical-workflow > .admin-clinical-patient-column {
+  grid-column: 1;
+  grid-row: auto;
+}
+
+.admin-clinical-signs-panel {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.admin-clinical-complaint {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  background: #eef3f7;
+}
+
+.admin-clinical-complaint h3 {
+  margin: 0;
+  color: #114b72;
+  font-size: 0.9rem;
+}
+
+.admin-clinical-complaint p {
+  margin: 0;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-measurements {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.admin-clinical-prescription {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #dce6ef;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.admin-clinical-prescription legend {
+  padding: 0 0.35rem;
+  color: #114b72;
+  font-weight: 700;
+}
+
+.admin-clinical-prescription-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.admin-clinical-prescription-fields > label {
+  min-width: 0;
+}
+
+.admin-clinical-prescription-fields input,
+.admin-clinical-prescription-fields select,
+.admin-clinical-prescription-fields textarea {
+  width: 100%;
+  min-width: 0;
+  border-color: #dce6ef;
+  color: #114b72;
+  background: #ffffff;
+}
+
+.admin-clinical-current-medication-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.admin-clinical-current-medication {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  background: #eef3f7;
+  color: #114b72;
+}
+
+.admin-clinical-current-medication.is-active {
+  border-color: #137a6b;
+}
+
+.admin-clinical-current-medication > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.admin-clinical-current-medication span {
+  overflow: hidden;
+  color: #114b72;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-clinical-current-medication-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+}
+
+.admin-clinical-current-medication-actions .admin-action-button {
+  min-height: 30px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.74rem;
+}
+
+.admin-clinical-empty {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-clinical-add-medication {
+  justify-self: start;
+}
+
+.admin-clinical-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #dce6ef;
+  background: #ffffff;
+}
+
+.admin-clinical-modal .admin-evidence-upload {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+}
+
+.admin-clinical-modal .admin-evidence-upload input[type="file"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-clinical-modal .admin-evidence-upload input[type="file"]::file-selector-button {
+  margin-right: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #dce6ef;
+  border-radius: 7px;
+  color: #114b72;
+  background: #eef3f7;
+  font: inherit;
+}
+
+@media (max-width: 760px) {
+  .admin-clinical-workflow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-clinical-workflow > .admin-clinical-section,
+  .admin-clinical-workflow > .admin-clinical-patient-column {
+    grid-column: 1 / -1;
+  }
+
+  .admin-clinical-summary {
+    flex-wrap: wrap;
+  }
+
+  .admin-clinical-allergy-summary {
+    flex-basis: 100%;
+    padding: 0.45rem 0 0;
+    border-top: 1px solid #dce6ef;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-clinical-measurements,
+  .admin-clinical-prescription-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-clinical-tabs button {
+    flex: 1 1 50%;
+    padding: 0.45rem;
+    font-size: 0.82rem;
+  }
+
+  .admin-clinical-footer {
+    flex-direction: column-reverse;
+  }
+
+  .admin-clinical-footer button {
+    width: 100%;
+  }
+}
+
+.admin-case-contact-line {
+  margin: 0.55rem 0;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #137a6b;
+  color: #114b72;
+  background: #eef3f7;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-case-contact {
+  color: #137a6b !important;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }

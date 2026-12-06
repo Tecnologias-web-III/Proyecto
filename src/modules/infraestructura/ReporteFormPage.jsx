@@ -7,7 +7,7 @@ import { useAuth } from "../auth/AuthContext";
 import MapaCoordenadas from "./MapaCoordenadas";
 import { CATEGORIAS_REPORTE, PRIORIDADES_REPORTE, esPropietarioReporte, guardarReporte, obtenerReporte } from "./infraestructuraData";
 
-const inicial = { titulo: "", descripcion: "", categoria: "Vialidad", prioridad: "Media", latitud: "", longitud: "", fotoURL: "" };
+const inicial = { titulo: "", descripcion: "", categoria: "Infraestructura", prioridad: "Media", latitud: "", longitud: "", fotoURL: "" };
 
 export default function ReporteFormPage() {
   const { user } = useAuth(); const { reporteId } = useParams(); const navigate = useNavigate(); const editando = Boolean(reporteId);

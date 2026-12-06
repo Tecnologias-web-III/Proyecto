@@ -5,7 +5,7 @@ import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
-  ESTADOS_CITA, aceptarHorarioPropuesto, analizarCancelacion, cancelarCita, claseEstadoCita,
+  ESTADOS_CITA, aceptarHorarioPropuesto, actualizarEncargadoCaso, analizarCancelacion, cancelarCita, claseEstadoCita,
   eliminarCitaEnRevision, fechaHoyCR, formatearFechaCita, normalizarTexto,
   observarAntropometria, observarCitas, reprogramarCita, urlsMapa,
 } from "./nutricionData";
@@ -13,15 +13,15 @@ import "./nutricion.css";
 
 const PASOS_CITA = ["Solicitud Pendiente", "Cita Confirmada", "Consulta Finalizada"];
 const ESTADOS_CITA_ACTIVOS = new Set(["pendiente", "en revision", "confirmada", "atendida por especialista"]);
-const HORAS_REAGENDA = Array.from({ length: 19 }, (_, indice) => {
-  const minutosDelDia = 7 * 60 + indice * 30;
+const HORAS_REAGENDA = Array.from({ length: 17 }, (_, indice) => {
+  const minutosDelDia = 8 * 60 + indice * 30;
   return `${String(Math.floor(minutosDelDia / 60)).padStart(2, "0")}:${String(minutosDelDia % 60).padStart(2, "0")}`;
 });
 
 function StepperCita({ cita }) {
   const estado = normalizarTexto(cita.estado);
   const historial = Array.isArray(cita.historial) ? cita.historial : [];
-  const cancelada = ["cancelada", "expirada", "rechazada"].includes(estado);
+  const cancelada = ["cancelada", "expirada", "rechazada", "no asistio"].includes(estado);
   const pasoActual = estado === "finalizada" || estado === "completada"
     ? 3
     : ["confirmada", "atendida por especialista"].includes(estado)
@@ -71,8 +71,77 @@ function historialCronologicoPaciente(cita) {
   });
 }
 
+function EncargadoCasoEditor({ cita, vinculos, ocupado, guardar, cancelar }) {
+  const [seleccion, setSeleccion] = useState("manual");
+  const [tipoVinculo, setTipoVinculo] = useState(cita.encargadoCaso?.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado");
+  const [nombre, setNombre] = useState(cita.encargadoCaso?.nombre || "");
+  const [parentesco, setParentesco] = useState(cita.encargadoCaso?.parentesco || "");
+  const [telefono, setTelefono] = useState(cita.encargadoCaso?.telefono || "");
+  const [error, setError] = useState("");
+
+  function enviar(event) {
+    event.preventDefault();
+    setError("");
+    const familiar = seleccion === "manual"
+      ? { nombre, parentesco, telefono, tipoVinculo }
+      : vinculos[Number(seleccion.replace("vinculo-", ""))];
+    const nombreFamiliar = String(familiar?.nombre || "").trim();
+    const parentescoFamiliar = String(familiar?.parentesco || "").trim();
+    const telefonoFamiliar = String(familiar?.telefono || "").trim();
+    if (!nombreFamiliar || !parentescoFamiliar || !telefonoFamiliar) {
+      setError("Completa nombre, parentesco y teléfono.");
+      return;
+    }
+    guardar({
+      nombre: nombreFamiliar,
+      parentesco: parentescoFamiliar,
+      telefono: telefonoFamiliar,
+      tipoVinculo: familiar.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado",
+    });
+  }
+
+  return (
+    <form className="nutricion-case-contact-editor" onSubmit={enviar}>
+      <label className="nutricion-field">Familiar vinculado
+        <select value={seleccion} onChange={(event) => setSeleccion(event.target.value)} disabled={ocupado}>
+          <option value="manual">Ingresar o cambiar datos</option>
+          {vinculos.map((vinculo, indice) => (
+            <option value={`vinculo-${indice}`} key={`${vinculo.cedula || vinculo.nombre}-${indice}`}>
+              {vinculo.nombre} · {vinculo.parentesco || vinculo.tipoVinculo}
+            </option>
+          ))}
+        </select>
+      </label>
+      {seleccion === "manual" && (
+        <div className="nutricion-grid nutricion-case-contact-fields">
+          <label className="nutricion-field">Tipo de vínculo
+            <select value={tipoVinculo} onChange={(event) => setTipoVinculo(event.target.value)} disabled={ocupado}>
+              <option value="Hijo / Encargado">Hijo / Encargado</option>
+              <option value="Adulto Mayor">Adulto Mayor a cargo</option>
+            </select>
+          </label>
+          <label className="nutricion-field">Nombre
+            <input maxLength={120} required value={nombre} onChange={(event) => setNombre(event.target.value)} disabled={ocupado} />
+          </label>
+          <label className="nutricion-field">Parentesco
+            <input maxLength={60} required value={parentesco} onChange={(event) => setParentesco(event.target.value)} disabled={ocupado} />
+          </label>
+          <label className="nutricion-field">Teléfono
+            <input type="tel" maxLength={30} required value={telefono} onChange={(event) => setTelefono(event.target.value)} disabled={ocupado} />
+          </label>
+        </div>
+      )}
+      {error && <p className="nutricion-case-contact-error" role="alert">{error}</p>}
+      <div className="nutricion-actions">
+        <button type="submit" className="nutricion-btn-sm" disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar encargado"}</button>
+        <button type="button" className="nutricion-btn-sm" onClick={cancelar} disabled={ocupado}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 export default function CitasListPage() {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const basePath = useNutricionBasePath();
   const location = useLocation();
   const navigate = useNavigate();
@@ -88,6 +157,10 @@ export default function CitasListPage() {
   const [reagendamiento, setReagendamiento] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const [encargadoEnEdicionId, setEncargadoEnEdicionId] = useState("");
+  const vinculosFamiliares = Array.isArray(userData?.vinculosFamiliares)
+    ? userData.vinculosFamiliares.filter((vinculo) => vinculo && typeof vinculo === "object" && vinculo.nombre)
+    : [];
 
   useEffect(() => {
     if (!location.state?.mensajeCita) return;
@@ -120,7 +193,8 @@ export default function CitasListPage() {
     return citas.filter((c) =>
       (!estadoFiltro || normalizarTexto(c.estado) === normalizarTexto(estadoFiltro)) &&
       (!q || normalizarTexto([
-        c.doctorAsignadoNombre, c.doctorAsignado, c.tipoConsulta, c.clinica, c.motivo, c.nombrePaciente,
+        c.doctorNombre, c.especialistaNombre, c.doctorAsignadoNombre, c.doctorAsignado,
+        c.tipoConsulta, c.clinica, c.motivo, c.nombrePaciente,
       ].join(" ")).includes(q)),
     );
   }, [citas, estadoFiltro, busqueda]);
@@ -201,14 +275,71 @@ export default function CitasListPage() {
     setOcupado(true);
     setAviso(null);
     try {
-      await reprogramarCita(reagendamiento.cita.id, reagendamiento.fecha, reagendamiento.hora, user.uid);
-      setAviso({ texto: "La nueva fecha y hora se enviaron al administrador. La cita volvió a estado Pendiente." });
+      const resultado = await reprogramarCita(reagendamiento.cita.id, reagendamiento.fecha, reagendamiento.hora, user.uid);
+      setAviso({
+        texto: resultado.estado === "En Revisión"
+          ? "La cita quedó En Revisión porque no hay un especialista disponible para el horario solicitado."
+          : "La nueva fecha y hora se enviaron al administrador. La cita quedó Pendiente.",
+      });
       setReagendamiento(null);
     } catch (error) {
       setAviso({ error: true, texto: error.message || "No se pudo reagendar la cita." });
     } finally {
       setOcupado(false);
     }
+  }
+
+  async function guardarEncargado(citaId, encargadoCaso) {
+    if (!user?.uid || ocupado) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      await actualizarEncargadoCaso(citaId, encargadoCaso, user.uid);
+      setEncargadoEnEdicionId("");
+      setAviso({ texto: "El acompañante del caso fue actualizado." });
+    } catch (error) {
+      setAviso({ error: true, texto: error.message || "No se pudo actualizar el acompañante." });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function renderizarVinculoCaso(cita) {
+    const abierto = encargadoEnEdicionId === cita.id;
+    return (
+      <>
+        {cita.encargadoCaso?.nombre && (
+          <p className="nutricion-case-contact-line">
+            <strong>Encargado en caso:</strong>{" "}
+            {[cita.encargadoCaso.nombre, cita.encargadoCaso.parentesco, cita.encargadoCaso.telefono].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        <div className="nutricion-case-contact-actions">
+          <button
+            type="button"
+            className="nutricion-btn-sm"
+            disabled={ocupado}
+            aria-expanded={abierto}
+            onClick={() => {
+              setAviso(null);
+              setEncargadoEnEdicionId(abierto ? "" : cita.id);
+            }}
+          >
+            {abierto ? "Cerrar vínculo" : "Vincular encargado / adulto mayor"}
+          </button>
+        </div>
+        {abierto && (
+          <EncargadoCasoEditor
+            key={`${cita.id}-${cita.encargadoCaso?.nombre || ""}`}
+            cita={cita}
+            vinculos={vinculosFamiliares}
+            ocupado={ocupado}
+            guardar={(encargadoCaso) => guardarEncargado(cita.id, encargadoCaso)}
+            cancelar={() => setEncargadoEnEdicionId("")}
+          />
+        )}
+      </>
+    );
   }
 
   return (
@@ -264,7 +395,7 @@ export default function CitasListPage() {
         <section className="placeholder-card nutricion-section nutricion-reschedule-panel">
           <div className="nutricion-card-head">
             <h2>Reagendar cita</h2>
-            <span className="text-muted">{reagendamiento.cita.doctorAsignadoNombre || reagendamiento.cita.doctorAsignado || "Especialista por asignar"}</span>
+            <span className="text-muted">{reagendamiento.cita.doctorNombre || reagendamiento.cita.especialistaNombre || reagendamiento.cita.doctorAsignadoNombre || reagendamiento.cita.doctorAsignado || "Pendiente de asignar"}</span>
           </div>
           <p>Selecciona una nueva fecha y franja de 30 minutos. Las citas confirmadas se validan contra la agenda del especialista.</p>
           <form className="nutricion-grid nutricion-reschedule-form" onSubmit={confirmarReagendamiento}>
@@ -371,10 +502,13 @@ export default function CitasListPage() {
                     </div>
                     <div>
                       <strong>Especialista</strong>
-                      <span>{cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente de asignar"}</span>
-                      {cita.clinica && <small>{cita.clinica}</small>}
+                      <span>{cita.doctorNombre || cita.especialistaNombre || cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente de asignar"}</span>
+                      {(cita.consultorio || cita.clinica) && (
+                        <small>{[cita.consultorio, cita.clinica].filter(Boolean).join(" · ")}</small>
+                      )}
                     </div>
                   </div>
+                  {renderizarVinculoCaso(cita)}
                   {(cita.fotoURL || cita.imagenUrl) && (
                     <img src={cita.fotoURL || cita.imagenUrl} alt={cita.tipoFoto || "Fotografía"} className="nutricion-thumb" />
                   )}
@@ -500,10 +634,13 @@ export default function CitasListPage() {
                     </div>
                     <div>
                       <strong>Especialista</strong>
-                      <span>{cita.doctorAsignadoNombre || cita.doctorAsignado || "—"}</span>
-                      {cita.clinica && <small>{cita.clinica}</small>}
+                      <span>{cita.doctorNombre || cita.especialistaNombre || cita.doctorAsignadoNombre || cita.doctorAsignado || "Pendiente de asignar"}</span>
+                      {(cita.consultorio || cita.clinica) && (
+                        <small>{[cita.consultorio, cita.clinica].filter(Boolean).join(" · ")}</small>
+                      )}
                     </div>
                   </div>
+                  {renderizarVinculoCaso(cita)}
                   {historial.length > 0 && (
                     <div className="nutricion-feedback nutricion-finalized-history">
                       <strong>Historial clínico</strong>

@@ -42,7 +42,16 @@ export default function MedicamentosListPage() {
   const [procesandoId, setProcesandoId] = useState(() => new Set());
 
   useEffect(() => {
-    if (!user?.uid) return undefined;
+    if (!user?.uid) {
+      setContexto("personal");
+      setDependientes([]);
+      setMostrarDependiente(false);
+      setDependienteEditandoId(null);
+      setFormDependiente(dependienteVacio);
+      setAEliminarDependiente(null);
+      setAEliminar(null);
+      return undefined;
+    }
     return observarDependientes(user.uid, setDependientes, () => {
       setError("No se pudieron cargar las personas a tu cargo.");
     });
@@ -115,6 +124,12 @@ export default function MedicamentosListPage() {
     setError("");
     try {
       const id = await guardarDependiente(user.uid, formDependiente, dependienteEditandoId);
+      setDependientes((actuales) => {
+        const dependiente = { ...formDependiente, id, cuidadorUid: user.uid };
+        return dependienteEditandoId
+          ? actuales.map((actual) => actual.id === id ? dependiente : actual)
+          : [...actuales.filter((actual) => actual.id !== id), dependiente];
+      });
       setFormDependiente(dependienteVacio);
       setDependienteEditandoId(null);
       setMostrarDependiente(false);
@@ -198,8 +213,8 @@ export default function MedicamentosListPage() {
   }
 
   return (
-    <section className="page-container nutricion-page">
-      <header className="nutricion-header">
+    <section className="page-container nutricion-page med-list-page">
+      <header className="nutricion-header med-list-header">
         <div>
           <h1>Mi botiquín</h1>
           <p>Consulta medicamentos personales y prescripciones institucionales de forma separada.</p>
@@ -213,10 +228,22 @@ export default function MedicamentosListPage() {
       {error && <div className="alert-error" role="alert">{error}</div>}
       {aviso && <div className="alert-success" role="status">{aviso}</div>}
 
-      <section className="placeholder-card nutricion-section med-contexto">
-        <div className="med-owner-bar">
-          <div>
-            <span className="med-owner-label">Gestionando botiquín de:</span>
+      {user?.uid && (
+        <section className="placeholder-card nutricion-section med-contexto">
+          <div className="med-owner-header">
+            <div className="med-owner-header-copy">
+              <h2>Personas a mi cargo (Adulto Mayor)</h2>
+              <span className="med-owner-label">Gestionando botiquín de</span>
+            </div>
+            <button type="button" className="nutricion-btn-sm med-owner-add" onClick={() => {
+              setMostrarDependiente((visible) => !visible);
+              setDependienteEditandoId(null);
+              setFormDependiente(dependienteVacio);
+            }}>
+              {mostrarDependiente ? "Cancelar" : "+ Agregar adulto mayor"}
+            </button>
+          </div>
+          <div className="med-owner-bar">
             <div className="med-owner-pills" role="group" aria-label="Seleccionar botiquín">
               <button
                 type="button"
@@ -249,70 +276,57 @@ export default function MedicamentosListPage() {
               ))}
             </div>
           </div>
-          <button type="button" className="nutricion-btn-sm med-owner-add" onClick={() => {
-            setMostrarDependiente((visible) => !visible);
-            setDependienteEditandoId(null);
-            setFormDependiente(dependienteVacio);
-          }}>
-            {mostrarDependiente ? "Cancelar" : "+ Agregar"}
-          </button>
-        </div>
-        <div className="nutricion-card-head">
-          <div>
-            <h2>Personas a mi cargo (Adulto Mayor)</h2>
-            <p className="text-muted">Registra personas adultas mayores para administrar su botiquín.</p>
-          </div>
-        </div>
-        {mostrarDependiente && (
-          <form className="nutricion-grid" onSubmit={registrarPersona}>
-            <label className="nutricion-field">Nombre completo
-              <input value={formDependiente.nombreCompleto} maxLength={120} required onChange={(event) => setFormDependiente({ ...formDependiente, nombreCompleto: event.target.value })} />
-            </label>
-            <label className="nutricion-field">Cédula
-              <input value={formDependiente.cedula} maxLength={30} required onChange={(event) => setFormDependiente({ ...formDependiente, cedula: event.target.value })} />
-            </label>
-            <label className="nutricion-field">Edad
-              <input type="number" min="65" max="120" step="1" value={formDependiente.edad} required onChange={(event) => setFormDependiente({ ...formDependiente, edad: event.target.value })} />
-            </label>
-            <label className="nutricion-field">Parentesco
-              <input value={formDependiente.parentesco} maxLength={60} required onChange={(event) => setFormDependiente({ ...formDependiente, parentesco: event.target.value })} />
-            </label>
-            <label className="nutricion-field">Alergias y notas
-              <textarea rows={2} maxLength={500} value={formDependiente.alergiasNotas} onChange={(event) => setFormDependiente({ ...formDependiente, alergiasNotas: event.target.value })} />
-            </label>
-            <button type="submit" className="btn-primary" disabled={guardandoDependiente}>
-              {guardandoDependiente ? "Guardando…" : dependienteEditandoId ? "Guardar cambios" : "Guardar persona"}
-            </button>
-          </form>
-        )}
-        {dependienteActivo && (
-          <div className="med-dependent-summary">
-            <div>
-              <strong>{dependienteActivo.nombreCompleto}</strong>
-              <span>{dependienteActivo.edad} años · {dependienteActivo.parentesco} · Cédula {dependienteActivo.cedula}</span>
-              <span>
-                Titular responsable/cuidador: {userData?.nombre || user?.displayName || user?.email || "No registrado"}
-                {(userData?.correo || user?.email) ? ` · ${userData?.correo || user.email}` : ""}
-              </span>
-              <span>Alergias y notas: {dependienteActivo.alergiasNotas || "Sin alergias registradas"}</span>
+          {mostrarDependiente && (
+            <form className="nutricion-grid" onSubmit={registrarPersona}>
+              <label className="nutricion-field">Nombre completo
+                <input value={formDependiente.nombreCompleto} maxLength={120} required onChange={(event) => setFormDependiente({ ...formDependiente, nombreCompleto: event.target.value })} />
+              </label>
+              <label className="nutricion-field">Cédula
+                <input value={formDependiente.cedula} maxLength={30} required onChange={(event) => setFormDependiente({ ...formDependiente, cedula: event.target.value })} />
+              </label>
+              <label className="nutricion-field">Edad
+                <input type="number" min="65" max="120" step="1" value={formDependiente.edad} required onChange={(event) => setFormDependiente({ ...formDependiente, edad: event.target.value })} />
+              </label>
+              <label className="nutricion-field">Parentesco
+                <input value={formDependiente.parentesco} maxLength={60} required onChange={(event) => setFormDependiente({ ...formDependiente, parentesco: event.target.value })} />
+              </label>
+              <label className="nutricion-field">Alergias y notas
+                <textarea rows={2} maxLength={500} value={formDependiente.alergiasNotas} onChange={(event) => setFormDependiente({ ...formDependiente, alergiasNotas: event.target.value })} />
+              </label>
+              <button type="submit" className="btn-primary" disabled={guardandoDependiente}>
+                {guardandoDependiente ? "Guardando…" : dependienteEditandoId ? "Guardar cambios" : "Guardar persona"}
+              </button>
+            </form>
+          )}
+          {dependienteActivo && (
+            <div className="med-dependent-summary">
+              <div>
+                <strong>{dependienteActivo.nombreCompleto}</strong>
+                <span>{dependienteActivo.edad} años · {dependienteActivo.parentesco} · Cédula {dependienteActivo.cedula}</span>
+                <span>
+                  Titular responsable/cuidador: {userData?.nombre || user?.displayName || user?.email || "No registrado"}
+                  {(userData?.correo || user?.email) ? ` · ${userData?.correo || user.email}` : ""}
+                </span>
+                <span>Alergias y notas: {dependienteActivo.alergiasNotas || "Sin alergias registradas"}</span>
+              </div>
+              <div className="nutricion-actions">
+                <button type="button" className="nutricion-btn-sm" onClick={() => {
+                  setDependienteEditandoId(dependienteActivo.id);
+                  setFormDependiente({
+                    nombreCompleto: dependienteActivo.nombreCompleto || "",
+                    cedula: dependienteActivo.cedula || "",
+                    edad: String(dependienteActivo.edad || ""),
+                    parentesco: dependienteActivo.parentesco || "",
+                    alergiasNotas: dependienteActivo.alergiasNotas || "",
+                  });
+                  setMostrarDependiente(true);
+                }}>Editar</button>
+                <button type="button" className="nutricion-btn-sm is-danger" onClick={() => setAEliminarDependiente(dependienteActivo)}>Eliminar</button>
+              </div>
             </div>
-            <div className="nutricion-actions">
-              <button type="button" className="nutricion-btn-sm" onClick={() => {
-                setDependienteEditandoId(dependienteActivo.id);
-                setFormDependiente({
-                  nombreCompleto: dependienteActivo.nombreCompleto || "",
-                  cedula: dependienteActivo.cedula || "",
-                  edad: String(dependienteActivo.edad || ""),
-                  parentesco: dependienteActivo.parentesco || "",
-                  alergiasNotas: dependienteActivo.alergiasNotas || "",
-                });
-                setMostrarDependiente(true);
-              }}>Editar</button>
-              <button type="button" className="nutricion-btn-sm is-danger" onClick={() => setAEliminarDependiente(dependienteActivo)}>Eliminar</button>
-            </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      )}
 
       <section className="nutricion-kpis" aria-label="Resumen del botiquín">
         <article className="placeholder-card nutricion-kpi"><span>Medicamentos</span><strong>{cargando ? "…" : medicamentos.length}</strong><small>En este botiquín</small></article>
@@ -322,8 +336,10 @@ export default function MedicamentosListPage() {
 
       {!cargando && criticos > 0 && (
         <div className="med-banner-alerta" role="alert">
-          <TriangleAlert size={18} aria-hidden="true" />
-          {criticos} {criticos === 1 ? "medicamento requiere" : "medicamentos requieren"} reposición.
+          <span>
+            <TriangleAlert size={18} aria-hidden="true" />
+            {criticos} {criticos === 1 ? "medicamento requiere" : "medicamentos requieren"} reposición.
+          </span>
         </div>
       )}
 

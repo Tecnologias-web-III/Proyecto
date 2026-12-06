@@ -20,7 +20,7 @@ const enlacesAdministrativos = [
 ];
 
 export function Navbar() {
-  const { user, userData, esAdmin, nombreEnte, logout } = useAuth();
+  const { user, userData, esAdmin, nombreEnte, loading, authError, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -37,7 +37,7 @@ export function Navbar() {
     setNotificacionesOpen(false);
   }, [location.pathname]);
 
-  if (!user) return null;
+  if (loading || authError || !user) return null;
 
   const nombre = userData?.nombre || user.displayName || user.email || "Ciudadano";
   const photoURL = userData?.photoURL || user.photoURL;
