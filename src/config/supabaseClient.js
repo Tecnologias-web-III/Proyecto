@@ -2,21 +2,29 @@ import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+const supabaseAnonJwt = import.meta.env.VITE_SUPABASE_ANON_JWT || "";
+const usaClavePublicable = supabaseAnonKey.startsWith("sb_publishable_");
+
+export const supabaseConfigurationError =
+  !supabaseUrl || !supabaseAnonKey
+    ? "Las credenciales de Supabase no estan configuradas en el archivo .env."
+    : usaClavePublicable && !supabaseAnonJwt
+      ? "Configura VITE_SUPABASE_ANON_JWT con el anon JWT de Supabase para usar la clave publishable."
+      : "";
 
 export const supabase =
-  supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey, {
-        global: {
-          fetch: (input, init = {}) => {
-            const headers = new Headers(init.headers);
-            if (
-              supabaseAnonKey.startsWith("sb_publishable_") &&
-              headers.get("Authorization") === `Bearer ${supabaseAnonKey}`
-            ) {
-              headers.delete("Authorization");
+  !supabaseConfigurationError
+    ? createClient(
+        supabaseUrl,
+        supabaseAnonKey,
+        usaClavePublicable
+          ? {
+              global: {
+                headers: {
+                  Authorization: `Bearer ${supabaseAnonJwt}`,
+                },
+              },
             }
-            return fetch(input, { ...init, headers });
-          },
-        },
-      })
+          : undefined,
+      )
     : null;
