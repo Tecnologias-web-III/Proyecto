@@ -5166,6 +5166,102 @@
   background: #114b72;
 }
 
+.admin-clinical-family-grid {
+  display: grid;
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.admin-clinical-family-form-panel,
+.admin-clinical-family-list-panel {
+  align-content: start;
+}
+
+.admin-clinical-family-fields {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.admin-clinical-family-fields > label {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+  color: #114b72;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.admin-clinical-family-fields > label:first-child {
+  grid-column: 1 / -1;
+}
+
+.admin-clinical-family-fields input,
+.admin-clinical-family-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #dce6ef;
+  border-radius: 7px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+}
+
+.admin-clinical-family-list {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-clinical-family-list li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  color: #114b72;
+  background: #eef3f7;
+}
+
+.admin-clinical-family-details {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.admin-clinical-family-details strong,
+.admin-clinical-family-details span {
+  overflow-wrap: anywhere;
+}
+
+.admin-clinical-family-details span {
+  font-size: 0.76rem;
+}
+
+.admin-clinical-family-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.admin-clinical-family-actions button {
+  min-height: 31px;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.73rem;
+}
+
 .admin-clinical-workflow > .admin-clinical-section {
   grid-column: auto;
   grid-row: auto;
@@ -5352,6 +5448,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .admin-clinical-family-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .admin-clinical-workflow > .admin-clinical-section,
   .admin-clinical-workflow > .admin-clinical-patient-column {
     grid-column: 1 / -1;
@@ -5371,14 +5471,24 @@
 
 @media (max-width: 520px) {
   .admin-clinical-measurements,
-  .admin-clinical-prescription-fields {
+  .admin-clinical-prescription-fields,
+  .admin-clinical-family-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-clinical-tabs button {
-    flex: 1 1 50%;
+    flex: 1 1 30%;
     padding: 0.45rem;
-    font-size: 0.82rem;
+    font-size: 0.74rem;
+  }
+
+  .admin-clinical-family-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-clinical-family-actions {
+    width: 100%;
   }
 
   .admin-clinical-footer {

@@ -744,10 +744,6 @@ export async function guardarCita(uid, payload, citaId = null) {
   const tipoConsulta = payload.tipoConsulta;
   const horaDesde = String(payload.horaDesde || "");
   const horaHasta = String(payload.horaHasta || "");
-  const incluirEncargadoCaso = Object.prototype.hasOwnProperty.call(payload, "encargadoCaso");
-  const encargadoCaso = payload.encargadoCaso
-    ? normalizarEncargadoCaso(payload.encargadoCaso)
-    : null;
   const datos = {
     usuarioId: uid,
     usuarioNombre: nombre,
@@ -779,7 +775,6 @@ export async function guardarCita(uid, payload, citaId = null) {
     asignadoACorreo: "",
     asignadoAArea: "",
     actualizadoEn: serverTimestamp(),
-    ...(encargadoCaso ? { encargadoCaso } : {}),
   };
 
   const referencia = citaId
@@ -817,7 +812,6 @@ export async function guardarCita(uid, payload, citaId = null) {
     };
     const registro = {
       ...datos,
-      ...(citaId && incluirEncargadoCaso && !encargadoCaso ? { encargadoCaso: deleteField() } : {}),
       estado,
       historial: [...historialComoLista(actual?.historial), entradaHistorial],
       ...(!citaId ? { creadoEn: serverTimestamp() } : {}),
@@ -827,38 +821,6 @@ export async function guardarCita(uid, payload, citaId = null) {
     return estado;
   });
   return { id: referencia.id, estado: estadoGuardado };
-}
-
-function normalizarEncargadoCaso(valor) {
-  const encargadoCaso = {
-    nombre: String(valor?.nombre || "").trim(),
-    parentesco: String(valor?.parentesco || "").trim(),
-    telefono: String(valor?.telefono || "").trim(),
-    tipoVinculo: valor?.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado",
-  };
-  if (!encargadoCaso.nombre || !encargadoCaso.parentesco || !encargadoCaso.telefono) {
-    throw new Error("Completa los datos de nombre, parentesco y teléfono del acompañante.");
-  }
-  return encargadoCaso;
-}
-
-export async function actualizarEncargadoCaso(citaId, encargadoCaso, uid) {
-  const id = typeof citaId === "string" ? citaId.trim() : "";
-  if (!db || !id || !uid) throw new Error("No se pudo identificar la cita o la sesión.");
-  const actualizado = encargadoCaso ? normalizarEncargadoCaso(encargadoCaso) : null;
-  const citaRef = doc(db, COLECCION_CITAS, id);
-  await runTransaction(db, async (transaction) => {
-    const snapshot = await transaction.get(citaRef);
-    if (!snapshot.exists()) throw new Error("La cita ya no está disponible.");
-    const cita = snapshot.data();
-    if ((cita.usuarioId || cita.userId) !== uid) {
-      throw new Error("No tienes permiso para modificar el acompañante de esta cita.");
-    }
-    transaction.update(citaRef, {
-      encargadoCaso: actualizado || deleteField(),
-      actualizadoEn: serverTimestamp(),
-    });
-  });
 }
 
 export async function cancelarCita(citaId, motivoCancelacion = "", uid) {

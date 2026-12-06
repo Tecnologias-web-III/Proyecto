@@ -634,70 +634,12 @@
   }
 }
 
-.nutricion-case-contact-toggle {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
-  color: #114b72;
-  font-size: 0.86rem;
-}
-
-.nutricion-case-contact-toggle input {
-  accent-color: #137a6b;
-}
-
-.nutricion-case-contact-editor {
-  display: grid;
-  min-width: 0;
-  gap: 0.65rem;
-  padding: 0.75rem;
-  border: 1px solid #dce6ef;
-  border-radius: 9px;
-  background: #eef3f7;
-}
-
-.nutricion-case-contact-fields {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
-.nutricion-case-contact-fields input,
-.nutricion-case-contact-fields select,
-.nutricion-case-contact-editor > .nutricion-field select {
-  border-color: #dce6ef;
-  color: #114b72;
-  background: #ffffff;
-}
-
-.nutricion-case-contact-preview,
 .nutricion-case-contact-line {
   margin: 0;
-  color: #114b72;
-  font-size: 0.82rem;
-  overflow-wrap: anywhere;
-}
-
-.nutricion-case-contact-line {
   padding: 0.5rem 0.6rem;
   border-left: 3px solid #137a6b;
-  background: #eef3f7;
-}
-
-.nutricion-case-contact-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.nutricion-case-contact-error {
-  margin: 0;
   color: #114b72;
+  background: #eef3f7;
   font-size: 0.82rem;
-}
-
-@media (max-width: 520px) {
-  .nutricion-case-contact-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  overflow-wrap: anywhere;
 }
