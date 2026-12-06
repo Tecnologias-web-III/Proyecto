@@ -34,28 +34,31 @@ export function esStockCritico(med) {
 
 export function observarMedicamentos(uid, recibir, fallar, propietarioId = uid) {
   if (!uid || !propietarioId) return () => {};
-  const coleccion = collection(db, COLECCION_MEDICAMENTOS);
-  const consultas = propietarioId === uid
-    ? [
-      query(coleccion, where("userId", "==", uid)),
-      query(coleccion, where("propietarioId", "==", uid)),
-    ]
-    : [query(coleccion, where("propietarioId", "==", propietarioId))];
-  const resultados = consultas.map(() => []);
-  const unsubscribes = consultas.map((consulta, indice) => onSnapshot(
-    consulta,
-    (snap) => {
-      resultados[indice] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const lista = [...new Map(resultados.flat()
-        .filter((medicamento) => propietarioId !== uid
-          || (medicamento.propietarioId || medicamento.userId) === uid)
-        .map((medicamento) => [medicamento.id, medicamento])).values()]
-        .sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"));
-      recibir(lista);
-    },
-    fallar,
-  ));
-  return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+  function iniciarObservacion() {
+    const coleccion = collection(db, COLECCION_MEDICAMENTOS);
+    const consultas = propietarioId === uid
+      ? [
+        query(coleccion, where("userId", "==", uid)),
+        query(coleccion, where("propietarioId", "==", uid)),
+      ]
+      : [query(coleccion, where("propietarioId", "==", propietarioId))];
+    const resultados = consultas.map(() => []);
+    const unsubscribes = consultas.map((consulta, indice) => onSnapshot(
+      consulta,
+      (snap) => {
+        resultados[indice] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const lista = [...new Map(resultados.flat()
+          .filter((medicamento) => propietarioId !== uid
+            || (medicamento.propietarioId || medicamento.userId) === uid)
+          .map((medicamento) => [medicamento.id, medicamento])).values()]
+          .sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"));
+        recibir(lista);
+      },
+      fallar,
+    ));
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+  }
+  return iniciarObservacion();
 }
 
 export async function obtenerMedicamento(id) {
@@ -109,7 +112,10 @@ export async function guardarMedicamento(uid, form, id = null, propietario = {})
     await updateDoc(referencia, datos);
     return id;
   }
-  if (propietario.id && propietario.id !== uid) {
+  if (propietario.tipo === "adulto_mayor" || (propietario.id && propietario.id !== uid)) {
+    if (!propietario.id || propietario.id === uid) {
+      throw new Error("No se encontró a la persona adulta mayor seleccionada.");
+    }
     const dependienteSnapshot = await getDoc(doc(db, COLECCION_DEPENDIENTES, propietario.id));
     if (!dependienteSnapshot.exists() || dependienteSnapshot.data().cuidadorUid !== uid) {
       throw new Error("No tienes permiso para agregar medicamentos a esta persona.");

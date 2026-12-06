@@ -74,20 +74,17 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState("");
 
   const cargarPerfilFirestore = async (firebaseUser) => {
     if (!firebaseUser) {
-      setUserData(null);
-      return;
+      return { perfil: null, especialista: null };
     }
 
     const userRef = doc(db, "usuarios", firebaseUser.uid);
-    const userSnap = await getDoc(userRef);
-
-    if (userSnap.exists()) {
-      setUserData(userSnap.data());
-    } else {
-      const nuevoPerfil = {
+    let userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+      await setDoc(userRef, {
         uid: firebaseUser.uid,
         nombre: firebaseUser.displayName || "Usuario Comunitario",
         correo: firebaseUser.email || "",
@@ -96,10 +93,37 @@ export function AuthProvider({ children }) {
         photoURL: firebaseUser.photoURL || "",
         rol: "ciudadano",
         creadoEn: serverTimestamp(),
-      };
-      await setDoc(userRef, nuevoPerfil);
-      setUserData(nuevoPerfil);
+      });
+      userSnap = await getDoc(userRef);
     }
+    if (!userSnap.exists()) throw new Error("No se pudo recuperar el perfil del usuario.");
+
+    const perfil = userSnap.data();
+    let especialista = null;
+    if (normalizarRol(perfil.rol) === "admin_salud") {
+      const especialistasSnapshot = await getDocs(query(
+        collection(db, "cuerpo_medico"),
+        where("usuarioUid", "==", firebaseUser.uid),
+      ));
+      const documentoEspecialista = especialistasSnapshot.docs.find((documento) =>
+        documento.data().activo !== false,
+      );
+      if (documentoEspecialista) {
+        especialista = { id: documentoEspecialista.id, ...documentoEspecialista.data() };
+      }
+    }
+
+    return {
+      perfil: especialista
+        ? {
+          ...perfil,
+          especialistaId: especialista.id,
+          especialidad: perfil.especialidad || especialista.especialidad || "",
+          cargoArea: perfil.cargoArea || especialista.especialidad || "",
+        }
+        : perfil,
+      especialista,
+    };
   };
 
   useEffect(() => {
@@ -107,30 +131,57 @@ export function AuthProvider({ children }) {
     let unsubscribePerfil;
     let cancelled = false;
     let lastObservedUid = null;
+    let authRevision = 0;
+    const sigueVigente = (revision) => !cancelled && revision === authRevision;
 
     const escucharCambiosDeAutenticacion = () =>
       onAuthStateChanged(auth, async (currentUser) => {
+        const revision = ++authRevision;
         if (lastObservedUid && lastObservedUid !== currentUser?.uid) {
           localStorage.removeItem(`${ACTIVITY_STORAGE_PREFIX}${lastObservedUid}`);
         }
         lastObservedUid = currentUser?.uid || null;
         unsubscribePerfil?.();
         unsubscribePerfil = null;
+        setLoading(true);
+        setAuthError("");
         setUser(currentUser);
+        setUserData(null);
         try {
-          await cargarPerfilFirestore(currentUser);
-          if (!cancelled && currentUser && auth.currentUser?.uid === currentUser.uid) {
+          const resultadoPerfil = await cargarPerfilFirestore(currentUser);
+          if (!sigueVigente(revision)) return;
+          setUserData(resultadoPerfil.perfil);
+          if (currentUser) {
             unsubscribePerfil = onSnapshot(
               doc(db, "usuarios", currentUser.uid),
-              (snapshot) => setUserData(snapshot.exists() ? snapshot.data() : null),
+              (snapshot) => {
+                if (!sigueVigente(revision)) return;
+                const perfilActualizado = snapshot.exists() ? snapshot.data() : null;
+                setUserData(perfilActualizado && resultadoPerfil.especialista
+                  ? {
+                    ...perfilActualizado,
+                    especialistaId: resultadoPerfil.especialista.id,
+                    especialidad: perfilActualizado.especialidad || resultadoPerfil.especialista.especialidad || "",
+                    cargoArea: perfilActualizado.cargoArea || resultadoPerfil.especialista.especialidad || "",
+                  }
+                  : perfilActualizado);
+              },
               (error) => console.error("Error al escuchar el perfil:", error),
             );
           }
         } catch (error) {
-          console.error("Error al sincronizar perfil:", error);
+          if (sigueVigente(revision)) {
+            console.error("Error al sincronizar perfil institucional:", error);
+            setUserData(null);
+            setAuthError("No se pudo verificar tu perfil institucional. Comprueba tu conexión e inténtalo de nuevo.");
+          }
         } finally {
-          if (!cancelled) setLoading(false);
+          if (sigueVigente(revision)) setLoading(false);
         }
+      }, (error) => {
+        console.error("Error al verificar la sesión:", error);
+        setAuthError("No se pudo verificar la sesión. Recarga la página para volver a intentarlo.");
+        setLoading(false);
       });
 
     asegurarPersistenciaLocal()
@@ -145,6 +196,7 @@ export function AuthProvider({ children }) {
 
     return () => {
       cancelled = true;
+      authRevision += 1;
       unsubscribe?.();
       unsubscribePerfil?.();
     };
@@ -239,7 +291,12 @@ export function AuthProvider({ children }) {
 
   const refreshUserData = async () => {
     if (auth.currentUser) {
-      await cargarPerfilFirestore(auth.currentUser);
+      const currentUser = auth.currentUser;
+      const resultadoPerfil = await cargarPerfilFirestore(currentUser);
+      if (auth.currentUser?.uid === currentUser.uid) {
+        setUserData(resultadoPerfil.perfil);
+        setAuthError("");
+      }
     }
   };
 
@@ -339,6 +396,7 @@ export function AuthProvider({ children }) {
         esMedico,
         nombreEnte,
         loading,
+        authError,
         logout,
         refreshUserData,
         deleteAccount,

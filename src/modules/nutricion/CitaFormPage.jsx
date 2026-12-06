@@ -6,8 +6,8 @@ import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import { fechaHoyCR, guardarCita, obtenerCitaPorId, validarFormularioCita } from "./nutricionData";
 import "./nutricion.css";
 
-const HORAS_SOLICITUD = Array.from({ length: 19 }, (_, indice) => {
-  const minutosDelDia = 7 * 60 + indice * 30;
+const HORAS_SOLICITUD = Array.from({ length: 17 }, (_, indice) => {
+  const minutosDelDia = 8 * 60 + indice * 30;
   const hora = String(Math.floor(minutosDelDia / 60)).padStart(2, "0");
   const minutos = String(minutosDelDia % 60).padStart(2, "0");
   return `${hora}:${minutos}`;
@@ -31,6 +31,15 @@ export default function CitaFormPage() {
   const [cargandoCita, setCargandoCita] = useState(esEdicion);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [incluirEncargado, setIncluirEncargado] = useState(false);
+  const [vinculoSeleccionado, setVinculoSeleccionado] = useState("manual");
+  const [tipoVinculoRapido, setTipoVinculoRapido] = useState("Hijo / Encargado");
+  const [nombreEncargado, setNombreEncargado] = useState("");
+  const [parentescoEncargado, setParentescoEncargado] = useState("");
+  const [telefonoEncargado, setTelefonoEncargado] = useState("");
+  const vinculosFamiliares = Array.isArray(userData?.vinculosFamiliares)
+    ? userData.vinculosFamiliares.filter((vinculo) => vinculo && typeof vinculo === "object" && vinculo.nombre)
+    : [];
 
   useEffect(() => {
     if (!esEdicion || !user?.uid) return undefined;
@@ -46,6 +55,21 @@ export default function CitaFormPage() {
         setHoraDesde(cita.horaDesde || "");
         setHoraHasta(cita.horaHasta || "");
         setMotivo(cita.motivo || "");
+        if (cita.encargadoCaso && typeof cita.encargadoCaso === "object") {
+          setIncluirEncargado(true);
+          setVinculoSeleccionado("manual");
+          setTipoVinculoRapido(cita.encargadoCaso.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado");
+          setNombreEncargado(cita.encargadoCaso.nombre || "");
+          setParentescoEncargado(cita.encargadoCaso.parentesco || "");
+          setTelefonoEncargado(cita.encargadoCaso.telefono || "");
+        } else {
+          setIncluirEncargado(false);
+          setVinculoSeleccionado("manual");
+          setTipoVinculoRapido("Hijo / Encargado");
+          setNombreEncargado("");
+          setParentescoEncargado("");
+          setTelefonoEncargado("");
+        }
       }
       setCargandoCita(false);
     }).catch(() => {
@@ -65,10 +89,36 @@ export default function CitaFormPage() {
       setError(mensaje);
       return;
     }
+    let encargadoCaso = null;
+    if (incluirEncargado) {
+      if (vinculoSeleccionado === "manual") {
+        encargadoCaso = {
+          nombre: nombreEncargado.trim(),
+          parentesco: parentescoEncargado.trim(),
+          telefono: telefonoEncargado.trim(),
+          tipoVinculo: tipoVinculoRapido,
+        };
+      } else {
+        const indice = Number(vinculoSeleccionado.replace("vinculo-", ""));
+        const vinculo = vinculosFamiliares[indice];
+        if (vinculo) {
+          encargadoCaso = {
+            nombre: String(vinculo.nombre || "").trim(),
+            parentesco: String(vinculo.parentesco || "").trim(),
+            telefono: String(vinculo.telefono || "").trim(),
+            tipoVinculo: vinculo.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado",
+          };
+        }
+      }
+      if (!encargadoCaso?.nombre || !encargadoCaso.parentesco || !encargadoCaso.telefono) {
+        setError("Completa los datos de nombre, parentesco y teléfono del acompañante.");
+        return;
+      }
+    }
     setGuardando(true);
     setError("");
     try {
-      await guardarCita(user.uid, {
+      const resultado = await guardarCita(user.uid, {
         nombrePaciente: userData?.nombre || user?.displayName || user?.email || "Paciente",
         correoPaciente: userData?.correo || user?.email || "",
         tipoConsulta,
@@ -77,10 +127,15 @@ export default function CitaFormPage() {
         horaDesde,
         horaHasta,
         motivo,
+        encargadoCaso,
       }, esEdicion ? citaId : null);
       navigate(basePath, {
         replace: true,
-        state: { mensajeCita: "Solicitud enviada al Centro de Salud. Recepción revisará tu disponibilidad y te asignará especialista y hora." },
+        state: {
+          mensajeCita: resultado.estado === "En Revisión"
+            ? "La solicitud quedó En Revisión porque no hay especialistas con cupo en el horario solicitado."
+            : "Solicitud enviada al Centro de Salud. Recepción revisará tu disponibilidad y te asignará especialista y hora.",
+        },
       });
     } catch (errorGuardar) {
       setError(errorGuardar.message || "No se pudo enviar la solicitud.");
@@ -145,6 +200,56 @@ export default function CitaFormPage() {
               <textarea rows={4} maxLength={300} required value={motivo} onChange={(event) => setMotivo(event.target.value)} />
               <span className="nutricion-character-count">{motivo.length} / 300 caracteres</span>
             </label>
+            <label className="nutricion-case-contact-toggle">
+              <input
+                type="checkbox"
+                checked={incluirEncargado}
+                onChange={(event) => setIncluirEncargado(event.target.checked)}
+              />
+              <span>¿Deseas incluir a un hijo, encargado o adulto mayor en este caso?</span>
+            </label>
+            {incluirEncargado && (
+              <section className="nutricion-case-contact-editor" aria-label="Acompañante o encargado del caso">
+                <label className="nutricion-field">Familiar vinculado
+                  <select value={vinculoSeleccionado} onChange={(event) => setVinculoSeleccionado(event.target.value)}>
+                    <option value="manual">Ingresar datos rápidos</option>
+                    {vinculosFamiliares.map((vinculo, indice) => (
+                      <option value={`vinculo-${indice}`} key={`${vinculo.cedula || vinculo.nombre}-${indice}`}>
+                        {vinculo.nombre} · {vinculo.parentesco || vinculo.tipoVinculo}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {vinculoSeleccionado === "manual" ? (
+                  <div className="nutricion-grid nutricion-case-contact-fields">
+                    <label className="nutricion-field">Tipo de vínculo
+                      <select value={tipoVinculoRapido} onChange={(event) => setTipoVinculoRapido(event.target.value)}>
+                        <option value="Hijo / Encargado">Hijo / Encargado</option>
+                        <option value="Adulto Mayor">Adulto Mayor a cargo</option>
+                      </select>
+                    </label>
+                    <label className="nutricion-field">Nombre
+                      <input maxLength={120} required value={nombreEncargado} onChange={(event) => setNombreEncargado(event.target.value)} />
+                    </label>
+                    <label className="nutricion-field">Parentesco
+                      <input maxLength={60} required value={parentescoEncargado} onChange={(event) => setParentescoEncargado(event.target.value)} />
+                    </label>
+                    <label className="nutricion-field">Teléfono
+                      <input type="tel" maxLength={30} required value={telefonoEncargado} onChange={(event) => setTelefonoEncargado(event.target.value)} />
+                    </label>
+                  </div>
+                ) : (
+                  <p className="nutricion-case-contact-preview">
+                    {(() => {
+                      const vinculo = vinculosFamiliares[Number(vinculoSeleccionado.replace("vinculo-", ""))];
+                      return vinculo
+                        ? [vinculo.nombre, vinculo.parentesco, vinculo.telefono].filter(Boolean).join(" · ")
+                        : "Selecciona un vínculo válido.";
+                    })()}
+                  </p>
+                )}
+              </section>
+            )}
             <div className="nutricion-actions">
               <button type="submit" className="btn-primary" disabled={guardando}>
                 {guardando ? "Enviando…" : esEdicion ? "Actualizar solicitud" : "Enviar solicitud"}

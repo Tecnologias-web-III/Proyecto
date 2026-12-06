@@ -7,9 +7,10 @@ import { db } from "../../config/firebaseConfig";
 export const COLECCION_CITAS = "citas_nutricionales";
 export const COLECCION_ESPECIALISTAS = "cuerpo_medico";
 export const COLECCION_HORARIOS = "horarios_salud";
+export const COLECCION_AGENDA_MEDICA = "agenda_medica";
 export const COLECCION_ANTROPOMETRIA = "control_antropometrico";
 export const COLECCION_METAS = "metas_hidratacion";
-export const ESTADOS_CITA = ["Pendiente", "En Revisión", "Confirmada", "Atendida por Especialista", "Finalizada", "Rechazada", "Cancelada", "Expirada"];
+export const ESTADOS_CITA = ["Pendiente", "En Revisión", "Confirmada", "Atendida por Especialista", "Finalizada", "No asistió", "Rechazada", "Cancelada", "Expirada"];
 export const PRIORIDADES_CITA = ["Normal", "Media", "Alta"];
 export const TIPOS_FOTO_NUTRICION = ["Platillo diario", "Progreso físico"];
 export const DIAS_SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -37,6 +38,51 @@ const RANGOS_IMC = [
 
 export const normalizarTexto = (v) =>
   String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
+export function crearIdAgendaMedica(doctorId, fecha, hora) {
+  const doctor = typeof doctorId === "string" ? doctorId.trim() : "";
+  const dia = typeof fecha === "string" ? fecha.trim() : "";
+  const franja = typeof hora === "string" ? hora.trim() : "";
+  return doctor && dia && franja ? `${doctor}-${dia}_${franja}` : "";
+}
+
+export function crearReferenciaAgendaMedica(doctorId, fecha, hora) {
+  if (!db) throw new Error("Firestore no está disponible.");
+  const turnoId = crearIdAgendaMedica(doctorId, fecha, hora);
+  if (!turnoId) throw new Error("Se requieren doctor, fecha y hora para acceder a la agenda.");
+  return {
+    turnoId,
+    turnoRef: doc(db, COLECCION_AGENDA_MEDICA, turnoId),
+  };
+}
+
+export function obtenerReferenciaAgendaMedica(turnoId) {
+  if (!db) throw new Error("Firestore no está disponible.");
+  const id = typeof turnoId === "string" ? turnoId.trim() : "";
+  if (!id) throw new Error("El identificador del turno médico está vacío.");
+  return doc(db, COLECCION_AGENDA_MEDICA, id);
+}
+
+export function obtenerIdAgendaMedicaDeCita(cita) {
+  if (typeof cita?.agendaMedicaId === "string" && cita.agendaMedicaId.trim()) {
+    return cita.agendaMedicaId.trim();
+  }
+  const doctorId = cita?.doctorAsignadoId || cita?.doctorId || cita?.especialistaId || cita?.asignadoAUid || "";
+  const fecha = cita?.fechaConfirmada || cita?.fechaAsignada || cita?.fechaCita || cita?.fecha || "";
+  const hora = cita?.horaConfirmada || cita?.horaAsignada || cita?.horaCita || cita?.horaDesde || "";
+  return crearIdAgendaMedica(doctorId, fecha, hora);
+}
+
+function camposAgendaDisponible() {
+  return {
+    activo: true,
+    estado: "Disponible",
+    citaId: "",
+    pacienteNombre: "",
+    pacienteUid: "",
+    actualizadoEn: new Date().toISOString(),
+  };
+}
 
 const historialComoLista = (historial) => Array.isArray(historial)
   ? historial
@@ -154,7 +200,7 @@ export function formatearFechaCita(fechaCita, horaCita) {
 export function claseEstadoCita(estado) {
   const norm = normalizarTexto(estado);
   if (["finalizada", "completada", "resuelta", "cerrada"].includes(norm)) return "is-completed";
-  if (["cancelada", "rechazada", "expirada"].includes(norm)) return "is-cancelled";
+  if (["cancelada", "rechazada", "expirada", "no asistio"].includes(norm)) return "is-cancelled";
   if (["en revision", "en atencion", "confirmada", "atendida por especialista"].includes(norm)) return "is-progress";
   return "is-pending";
 }
@@ -181,6 +227,14 @@ export function validarFormularioCita(form) {
     || !/^\d{2}:\d{2}$/.test(String(form.horaHasta || ""))
     || form.horaHasta <= form.horaDesde) {
     return "La hora disponible hasta debe ser posterior a la hora disponible desde.";
+  }
+  const horaDesdeMinutos = Number(form.horaDesde.slice(0, 2)) * 60 + Number(form.horaDesde.slice(3));
+  const horaHastaMinutos = Number(form.horaHasta.slice(0, 2)) * 60 + Number(form.horaHasta.slice(3));
+  if (!["00", "30"].includes(form.horaDesde.slice(3))
+    || !["00", "30"].includes(form.horaHasta.slice(3))
+    || horaDesdeMinutos < 8 * 60
+    || horaHastaMinutos > 16 * 60) {
+    return "Selecciona franjas de 30 minutos entre las 08:00 y las 16:00.";
   }
   if (!String(form.motivo || "").trim()) return "Escribe el motivo de la consulta.";
   return "";
@@ -354,7 +408,7 @@ export async function guardarHorariosSalud(horarios, uid) {
     const snapshot = await getDocs(query(collection(db, COLECCION_CITAS), where("fechaCita", "==", fecha)));
     return [fecha, snapshot.docs.map((cita) => ({ id: cita.id, ...cita.data() }))];
   })));
-  const estadosActivos = new Set(["Pendiente", "Confirmada"]);
+  const estadosActivos = new Set(["Confirmada"]);
   const contarReservasActivas = (fecha, hora, doctorId) => (citasPorFecha.get(fecha) || []).filter((cita) =>
     cita.fechaCita === fecha
     && cita.horaCita === hora
@@ -436,7 +490,7 @@ async function obtenerReservasActivas(transaction, horario, horarioId) {
     collection(db, COLECCION_CITAS),
     where("fechaCita", "==", horario.fecha),
   ));
-  const estadosActivos = new Set(["Pendiente", "Confirmada"]);
+  const estadosActivos = new Set(["Confirmada"]);
   return citas.docs.filter((documento) => {
     const cita = documento.data();
     const coincideFranja = cita.horarioId === horarioId
@@ -516,6 +570,40 @@ export async function aceptarHorarioPropuesto(citaId, uid) {
 
     const fechaConfirmada = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha || "";
     const horaConfirmada = cita.horaConfirmada || cita.horaAsignada || cita.horaCita || "";
+    const agendaId = obtenerIdAgendaMedicaDeCita(cita);
+    if (!agendaId) throw new Error("La cita no tiene un turno médico asignado para confirmar.");
+    const agendaRef = obtenerReferenciaAgendaMedica(agendaId);
+    const agendaSnapshot = await transaction.get(agendaRef);
+    if (!agendaSnapshot.exists()) throw new Error("El turno médico ya no está disponible.");
+    const agenda = agendaSnapshot.data();
+    const agendaConfirmadaParaCita = normalizarTexto(agenda.estado) === "confirmada"
+      && agenda.citaId === citaId;
+    if (agenda.activo === false
+      || (normalizarTexto(agenda.estado) !== "disponible" && !agendaConfirmadaParaCita)
+      || !agenda.doctorId
+      || !agenda.consultorio
+      || agenda.fecha !== fechaConfirmada
+      || agenda.hora !== horaConfirmada) {
+      throw new Error("El turno médico ya está ocupado.");
+    }
+    const consultasCitas = ["fechaConfirmada", "fechaAsignada", "fechaCita", "fecha"].map((campo) =>
+      query(collection(db, COLECCION_CITAS), where(campo, "==", fechaConfirmada)),
+    );
+    const snapshotsCitas = await Promise.all(consultasCitas.map((consulta) => transaction.get(consulta)));
+    const citasPorId = new Map();
+    snapshotsCitas.forEach((citasSnapshot) => citasSnapshot.docs.forEach((citaSnapshot) => {
+      citasPorId.set(citaSnapshot.id, { id: citaSnapshot.id, ...citaSnapshot.data() });
+    }));
+    const citaActivaEnTurno = [...citasPorId.values()].some((otra) => {
+      if (otra.id === citaId || normalizarTexto(otra.estado) !== "confirmada") return false;
+      const fechaOtra = otra.fechaConfirmada || otra.fechaAsignada || otra.fechaCita || otra.fecha;
+      const horaOtra = otra.horaConfirmada || otra.horaAsignada || otra.horaCita;
+      const doctorIds = [otra.doctorId, otra.doctorAsignadoId, otra.especialistaId, otra.asignadoAUid];
+      return fechaOtra === fechaConfirmada
+        && horaOtra === horaConfirmada
+        && (doctorIds.includes(agenda.doctorId) || otra.consultorio === agenda.consultorio);
+    });
+    if (citaActivaEnTurno) throw new Error("El doctor o consultorio ya tiene una cita Confirmada en ese horario.");
     const historial = [
       ...historialComoLista(cita.historial),
       {
@@ -539,9 +627,33 @@ export async function aceptarHorarioPropuesto(citaId, uid) {
         horaAsignada: horaConfirmada,
         horaCita: horaConfirmada,
       } : {}),
+      doctorId: agenda.doctorId,
+      doctorNombre: agenda.doctorNombre || "",
+      especialistaId: agenda.doctorId,
+      especialistaNombre: agenda.doctorNombre || "",
+      doctorAsignadoId: agenda.doctorId,
+      doctorAsignadoNombre: agenda.doctorNombre || "",
+      doctorEspecialidad: agenda.especialidad || "",
+      agendaMedicaId: agendaId,
+      turnoMedicoId: agendaId,
+      consultorio: agenda.consultorio || cita.consultorio || "",
       actualizadoEn: serverTimestamp(),
       historial,
     });
+    transaction.set(agendaRef, {
+      doctorId: agenda.doctorId || cita.doctorAsignadoId || cita.doctorId || "",
+      doctorNombre: agenda.doctorNombre || cita.doctorAsignadoNombre || cita.doctorNombre || "",
+      especialidad: agenda.especialidad || cita.doctorEspecialidad || "",
+      consultorio: agenda.consultorio || cita.consultorio || "",
+      fecha: fechaConfirmada || agenda.fecha,
+      hora: horaConfirmada || agenda.hora,
+      citaId,
+      pacienteNombre: cita.usuarioNombre || cita.nombrePaciente || "",
+      pacienteUid: cita.usuarioId || cita.userId || "",
+      activo: true,
+      estado: "Confirmada",
+      actualizadoEn: new Date().toISOString(),
+    }, { merge: true });
   });
 }
 
@@ -558,6 +670,69 @@ export async function eliminarCitaEnRevision(citaId, uid) {
   await deleteDoc(citaRef);
 }
 
+const OBSERVACION_REVISION_AUTOMATICA =
+  "Solicitud registrada en revisión automática por falta de cupos disponibles en el horario solicitado.";
+
+function especialidadCoincideConSolicitud(especialidad, tipoConsulta) {
+  const normalizada = normalizarTexto(especialidad);
+  const solicitada = normalizarTexto(tipoConsulta);
+  if (solicitada.includes("nutricion")) return normalizada.includes("nutricion");
+  if (solicitada.includes("medicina")) return normalizada.includes("medicina");
+  return normalizada === solicitada;
+}
+
+function horaDentroDelRango(hora, desde, hasta) {
+  return Boolean(hora && hora >= desde && hora < hasta);
+}
+
+async function hayCupoMedicoDisponible({
+  fecha, horaDesde, horaHasta, tipoConsulta, excluirCitaId = "", transaction,
+}) {
+  const consultaTurnos = query(
+    collection(db, COLECCION_AGENDA_MEDICA),
+    where("fecha", "==", fecha),
+  );
+  const turnosSnapshot = transaction
+    ? await transaction.get(consultaTurnos)
+    : await getDocs(consultaTurnos);
+  const turnos = turnosSnapshot.docs
+    .map((registro) => ({ id: registro.id, ...registro.data() }))
+    .filter((turno) => turno.activo !== false
+      && normalizarTexto(turno.estado) === "disponible"
+      && especialidadCoincideConSolicitud(turno.especialidad, tipoConsulta)
+      && horaDentroDelRango(turno.hora, horaDesde, horaHasta)
+      && turno.doctorId);
+  if (!turnos.length) return false;
+
+  const consultasCitas = ["fechaConfirmada", "fechaAsignada", "fechaCita", "fecha"].map((campo) =>
+    query(collection(db, COLECCION_CITAS), where(campo, "==", fecha)),
+  );
+  const snapshotsCitas = await Promise.all(consultasCitas.map((consulta) =>
+    transaction ? transaction.get(consulta) : getDocs(consulta),
+  ));
+  const citasPorId = new Map();
+  snapshotsCitas.forEach((snapshot) => snapshot.docs.forEach((registro) => {
+    citasPorId.set(registro.id, { id: registro.id, ...registro.data() });
+  }));
+  const citasActivas = [...citasPorId.values()].filter((cita) =>
+    cita.id !== excluirCitaId
+    && normalizarTexto(cita.estado) === "confirmada",
+  );
+
+  return turnos.some((turno) => {
+    const turnoOcupado = citasActivas.some((cita) => {
+      const doctorIds = [cita.doctorId, cita.doctorAsignadoId, cita.especialistaId, cita.asignadoAUid];
+      const fechaCita = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha;
+      const horaCita = cita.horaConfirmada || cita.horaAsignada || cita.horaCita || cita.horaDesde;
+      return fechaCita === fecha
+        && horaCita === turno.hora
+        && (doctorIds.includes(turno.doctorId)
+          || Boolean(turno.consultorio && cita.consultorio === turno.consultorio));
+    });
+    return !turnoOcupado;
+  });
+}
+
 export async function guardarCita(uid, payload, citaId = null) {
   const nombre = String(payload.nombrePaciente || "").trim();
   const motivo = String(payload.motivo || "").trim();
@@ -569,15 +744,10 @@ export async function guardarCita(uid, payload, citaId = null) {
   const tipoConsulta = payload.tipoConsulta;
   const horaDesde = String(payload.horaDesde || "");
   const horaHasta = String(payload.horaHasta || "");
-  const entradaHistorial = {
-    estado: "Pendiente",
-    observacion: "Solicitud enviada por el ciudadano.",
-    fecha: new Date().toISOString(),
-    responsableUid: uid,
-    responsableNombre: nombre,
-    responsableCorreo: String(payload.correoPaciente || "").trim(),
-    responsableCargo: "Ciudadano",
-  };
+  const incluirEncargadoCaso = Object.prototype.hasOwnProperty.call(payload, "encargadoCaso");
+  const encargadoCaso = payload.encargadoCaso
+    ? normalizarEncargadoCaso(payload.encargadoCaso)
+    : null;
   const datos = {
     usuarioId: uid,
     usuarioNombre: nombre,
@@ -598,38 +768,97 @@ export async function guardarCita(uid, payload, citaId = null) {
     fechaAsignada: "",
     motivo,
     descripcion: motivo,
-    estado: "Pendiente",
     doctorAsignadoId: "",
     doctorAsignadoNombre: "",
     doctorAsignado: "",
     doctorEspecialidad: "",
+    consultorio: "",
+    turnoMedicoId: "",
     asignadoAUid: "",
     asignadoANombre: "",
     asignadoACorreo: "",
     asignadoAArea: "",
     actualizadoEn: serverTimestamp(),
+    ...(encargadoCaso ? { encargadoCaso } : {}),
   };
 
-  if (citaId) {
-    const referencia = doc(db, COLECCION_CITAS, citaId);
-    const snapshot = await getDoc(referencia);
-    const actual = snapshot.exists() ? snapshot.data() : null;
-    if (!actual || (actual.usuarioId || actual.userId) !== uid || actual.estado !== "Pendiente") {
-      throw new Error("Solo puedes actualizar una solicitud pendiente de tu perfil.");
+  const referencia = citaId
+    ? doc(db, COLECCION_CITAS, citaId)
+    : doc(collection(db, COLECCION_CITAS));
+  const estadoGuardado = await runTransaction(db, async (transaction) => {
+    let actual = null;
+    if (citaId) {
+      const snapshot = await transaction.get(referencia);
+      actual = snapshot.exists() ? snapshot.data() : null;
+      if (!actual || (actual.usuarioId || actual.userId) !== uid || actual.estado !== "Pendiente") {
+        throw new Error("Solo puedes actualizar una solicitud pendiente de tu perfil.");
+      }
     }
-    await updateDoc(referencia, {
-      ...datos,
-      historial: [...historialComoLista(actual.historial), entradaHistorial],
-    });
-    return citaId;
-  }
 
-  const referencia = await addDoc(collection(db, COLECCION_CITAS), {
-    ...datos,
-    historial: [entradaHistorial],
-    creadoEn: serverTimestamp(),
+    const disponible = await hayCupoMedicoDisponible({
+      fecha,
+      horaDesde,
+      horaHasta,
+      tipoConsulta,
+      excluirCitaId: citaId || "",
+      transaction,
+    });
+    const estado = disponible ? "Pendiente" : "En Revisión";
+    const entradaHistorial = {
+      estado,
+      observacion: disponible
+        ? "Solicitud enviada por el ciudadano."
+        : OBSERVACION_REVISION_AUTOMATICA,
+      fecha: new Date().toISOString(),
+      responsableUid: uid,
+      responsableNombre: nombre,
+      responsableCorreo: String(payload.correoPaciente || "").trim(),
+      responsableCargo: "Ciudadano",
+    };
+    const registro = {
+      ...datos,
+      ...(citaId && incluirEncargadoCaso && !encargadoCaso ? { encargadoCaso: deleteField() } : {}),
+      estado,
+      historial: [...historialComoLista(actual?.historial), entradaHistorial],
+      ...(!citaId ? { creadoEn: serverTimestamp() } : {}),
+    };
+    if (citaId) transaction.update(referencia, registro);
+    else transaction.set(referencia, registro);
+    return estado;
   });
-  return referencia.id;
+  return { id: referencia.id, estado: estadoGuardado };
+}
+
+function normalizarEncargadoCaso(valor) {
+  const encargadoCaso = {
+    nombre: String(valor?.nombre || "").trim(),
+    parentesco: String(valor?.parentesco || "").trim(),
+    telefono: String(valor?.telefono || "").trim(),
+    tipoVinculo: valor?.tipoVinculo === "Adulto Mayor" ? "Adulto Mayor" : "Hijo / Encargado",
+  };
+  if (!encargadoCaso.nombre || !encargadoCaso.parentesco || !encargadoCaso.telefono) {
+    throw new Error("Completa los datos de nombre, parentesco y teléfono del acompañante.");
+  }
+  return encargadoCaso;
+}
+
+export async function actualizarEncargadoCaso(citaId, encargadoCaso, uid) {
+  const id = typeof citaId === "string" ? citaId.trim() : "";
+  if (!db || !id || !uid) throw new Error("No se pudo identificar la cita o la sesión.");
+  const actualizado = encargadoCaso ? normalizarEncargadoCaso(encargadoCaso) : null;
+  const citaRef = doc(db, COLECCION_CITAS, id);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(citaRef);
+    if (!snapshot.exists()) throw new Error("La cita ya no está disponible.");
+    const cita = snapshot.data();
+    if ((cita.usuarioId || cita.userId) !== uid) {
+      throw new Error("No tienes permiso para modificar el acompañante de esta cita.");
+    }
+    transaction.update(citaRef, {
+      encargadoCaso: actualizado || deleteField(),
+      actualizadoEn: serverTimestamp(),
+    });
+  });
 }
 
 export async function cancelarCita(citaId, motivoCancelacion = "", uid) {
@@ -645,12 +874,8 @@ export async function cancelarCita(citaId, motivoCancelacion = "", uid) {
     }
     const horarioRef = cita.horarioId ? doc(db, COLECCION_HORARIOS, cita.horarioId) : null;
     const horarioSnapshot = horarioRef ? await transaction.get(horarioRef) : null;
-    const agendaId = cita.agendaMedicaId
-      || (cita.doctorAsignadoId && (cita.fechaAsignada || cita.fechaCita || cita.fecha)
-        && (cita.horaAsignada || cita.horaCita)
-        ? `${cita.doctorAsignadoId}_${cita.fechaAsignada || cita.fechaCita || cita.fecha}_${String(cita.horaAsignada || cita.horaCita).replace(":", "")}`
-        : "");
-    const agendaRef = agendaId ? doc(db, "agenda_medica", agendaId) : null;
+    const agendaId = obtenerIdAgendaMedicaDeCita(cita);
+    const agendaRef = agendaId ? obtenerReferenciaAgendaMedica(agendaId) : null;
     const agendaSnapshot = agendaRef ? await transaction.get(agendaRef) : null;
     transaction.update(citaRef, {
       estado: "Cancelada",
@@ -683,11 +908,7 @@ export async function cancelarCita(citaId, motivoCancelacion = "", uid) {
       });
     }
     if (agendaSnapshot?.exists()) {
-      transaction.update(agendaRef, {
-        activo: false,
-        estado: "Cancelada",
-        actualizadoEn: serverTimestamp(),
-      });
+      transaction.update(agendaRef, camposAgendaDisponible());
     }
   });
 }
@@ -702,8 +923,8 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
     throw new Error("Selecciona una fecha futura y una franja horaria válida.");
   }
   const minutos = Number(horaNueva.slice(0, 2)) * 60 + Number(horaNueva.slice(3));
-  if (minutos < 7 * 60 || minutos > 16 * 60) {
-    throw new Error("La franja debe estar entre las 07:00 y las 16:00.");
+  if (minutos < 8 * 60 || minutos > 16 * 60) {
+    throw new Error("La franja debe estar entre las 08:00 y las 16:00.");
   }
   const horaHasta = `${String(Math.floor((minutos + 30) / 60)).padStart(2, "0")}:${String((minutos + 30) % 60).padStart(2, "0")}`;
   const citaRef = doc(db, COLECCION_CITAS, citaId);
@@ -722,14 +943,24 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
       throw new Error("Selecciona una fecha u hora diferente para reagendar.");
     }
 
+    const disponible = await hayCupoMedicoDisponible({
+      fecha: fechaNueva,
+      horaDesde: horaNueva,
+      horaHasta,
+      tipoConsulta: cita.tipoConsulta || cita.area || "Nutrición",
+      excluirCitaId: citaId,
+      transaction,
+    });
+    const estadoNuevo = disponible ? "Pendiente" : "En Revisión";
+    const observacionNueva = disponible
+      ? `Solicitud de reagendamiento enviada por el ciudadano para ${fechaNueva} a las ${horaNueva}.`
+      : OBSERVACION_REVISION_AUTOMATICA;
+
     let agendaAnterior = null;
     const doctorId = cita.doctorAsignadoId || cita.doctorId || cita.asignadoAUid || "";
-    const agendaAnteriorId = cita.agendaMedicaId
-      || (doctorId && (cita.fechaAsignada || cita.fechaCita || cita.fecha)
-        && (cita.horaAsignada || cita.horaCita)
-        ? `${doctorId}_${cita.fechaAsignada || cita.fechaCita || cita.fecha}_${String(cita.horaAsignada || cita.horaCita).replace(":", "")}`
-        : "");
-    const agendaAnteriorRef = agendaAnteriorId ? doc(db, "agenda_medica", agendaAnteriorId) : null;
+    const agendaAnteriorId = obtenerIdAgendaMedicaDeCita(cita)
+      || crearIdAgendaMedica(doctorId, cita.fechaAsignada || cita.fechaCita || cita.fecha, cita.horaAsignada || cita.horaCita);
+    const agendaAnteriorRef = agendaAnteriorId ? obtenerReferenciaAgendaMedica(agendaAnteriorId) : null;
     if (agendaAnteriorRef) {
       const agendaAnteriorSnapshot = await transaction.get(agendaAnteriorRef);
       if (agendaAnteriorSnapshot.exists()) agendaAnterior = agendaAnteriorRef;
@@ -737,11 +968,12 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
 
     const anteriorFecha = cita.fechaAsignada || cita.fechaCita || cita.fecha || "sin fecha";
     const anteriorHora = cita.horaAsignada || cita.horaCita || cita.horaDesde || "sin hora";
-    const nota = `Solicitud de reagendamiento enviada por el ciudadano para ${fechaNueva} a las ${horaNueva}.`;
     const movimiento = {
-      estado: "Pendiente",
-      nota,
-      observacion: `${nota} Horario anterior: ${anteriorFecha} a las ${anteriorHora}.`,
+      estado: estadoNuevo,
+      nota: observacionNueva,
+      observacion: disponible
+        ? `${observacionNueva} Horario anterior: ${anteriorFecha} a las ${anteriorHora}.`
+        : observacionNueva,
       fecha: new Date().toISOString(),
       tipoEvento: "reagendamiento_ciudadano",
       responsableUid: uid,
@@ -749,7 +981,7 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
       responsableCorreo: cita.usuarioCorreo || cita.correo || "",
     };
     const actualizacion = {
-      estado: "Pendiente",
+      estado: estadoNuevo,
       fecha: fechaNueva,
       fechaSolicitada: fechaNueva,
       fechaCita: fechaNueva,
@@ -772,18 +1004,17 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
       asignadoANombre: "",
       asignadoACorreo: "",
       asignadoAArea: "",
+      consultorio: "",
+      turnoMedicoId: "",
       agendaMedicaId: "",
       actualizadoEn: serverTimestamp(),
       historial: [...historialComoLista(cita.historial), movimiento],
     };
     transaction.update(citaRef, actualizacion);
     if (agendaAnterior) {
-      transaction.set(agendaAnterior, {
-        activo: false,
-        estado: "Reagendada",
-        actualizadoEn: serverTimestamp(),
-      }, { merge: true });
+      transaction.set(agendaAnterior, camposAgendaDisponible(), { merge: true });
     }
+    return { estado: estadoNuevo };
   });
 }
 

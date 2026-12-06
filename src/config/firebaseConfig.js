@@ -18,6 +18,7 @@ const googleProvider = new GoogleAuthProvider();
 const db = initializeFirestore(app, {
   experimentalForceLongPolling: true,
 });
+if (!db) throw new Error("No se pudo inicializar Firestore.");
 const messaging = isSupported()
   .then((supported) => (supported ? getMessaging(app) : null))
   .catch((error) => {

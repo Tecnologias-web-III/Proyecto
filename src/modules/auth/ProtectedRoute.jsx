@@ -1,15 +1,26 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
+export function AuthLoadingScreen({ error = "" }) {
+  return (
+    <div className="loading-screen" role={error ? "alert" : "status"} aria-live="polite">
+      {error ? (
+        <p>{error}</p>
+      ) : (
+        <>
+          <span className="auth-loading-spinner" aria-hidden="true" />
+          <p>Verificando cuenta y permisos institucionales…</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ProtectedRoute({ children, soloAdmin = false, soloCiudadano = false }) {
   const { user, loading, esAdmin } = useAuth();
 
   if (loading) {
-    return (
-      <div className="loading-screen">
-        <p>Verificando sesion activa...</p>
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
 
   if (!user) {

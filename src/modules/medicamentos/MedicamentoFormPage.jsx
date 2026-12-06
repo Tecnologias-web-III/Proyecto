@@ -32,21 +32,29 @@ export default function MedicamentoFormPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const base = useMedBasePath();
-  const propietarioId = searchParams.get("propietario") || user.uid;
-  const tipoPropietario = searchParams.get("tipo") || "personal";
-  const propietarioNombre = searchParams.get("nombre") || "";
+  const propietarioSolicitado = searchParams.get("propietario") || user?.uid || "";
+  const solicitudAdultoMayor = Boolean(user?.uid && propietarioSolicitado !== user.uid);
 
   const [form, setForm] = useState(formVacio);
   const [dependientes, setDependientes] = useState([]);
-  const [dependientesCargados, setDependientesCargados] = useState(propietarioId === user.uid);
+  const [dependientesCargados, setDependientesCargados] = useState(!solicitudAdultoMayor);
   const [archivo, setArchivo] = useState(null);
   const [preview, setPreview] = useState("");
   const [cargando, setCargando] = useState(Boolean(medId));
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
+  const propietarioId = solicitudAdultoMayor ? propietarioSolicitado : user?.uid || "";
+  const tipoPropietario = propietarioId && propietarioId !== user?.uid ? "adulto_mayor" : "personal";
+  const propietarioNombre = solicitudAdultoMayor ? searchParams.get("nombre") || "" : "";
+
   useEffect(() => {
-    if (!user?.uid || propietarioId === user.uid) return undefined;
+    if (!user?.uid || !solicitudAdultoMayor) {
+      setDependientes([]);
+      setDependientesCargados(true);
+      return undefined;
+    }
+    setDependientesCargados(false);
     return observarDependientes(user.uid, (lista) => {
       setDependientes(lista);
       setDependientesCargados(true);
@@ -54,10 +62,24 @@ export default function MedicamentoFormPage() {
       setError("No se pudo validar la persona a cargo.");
       setDependientesCargados(true);
     });
-  }, [propietarioId, user?.uid]);
+  }, [solicitudAdultoMayor, user?.uid]);
 
   useEffect(() => {
     if (!medId) return;
+    if (!user?.uid) {
+      setCargando(true);
+      return undefined;
+    }
+    if (!dependientesCargados && solicitudAdultoMayor) {
+      setCargando(true);
+      return undefined;
+    }
+    if (solicitudAdultoMayor && !dependientes.some((dependiente) => dependiente.id === propietarioId)) {
+      setCargando(false);
+      setError("No tienes permiso para gestionar a esta persona dependiente.");
+      return undefined;
+    }
+    setCargando(true);
     obtenerMedicamento(medId)
       .then((med) => {
         if (!med || med.userId !== user.uid || med.origen === "institucional"
@@ -84,7 +106,7 @@ export default function MedicamentoFormPage() {
       })
       .catch(() => setError("No se pudo cargar el medicamento."))
       .finally(() => setCargando(false));
-  }, [medId, propietarioId, user.uid]);
+  }, [dependientes, dependientesCargados, medId, propietarioId, solicitudAdultoMayor, user?.uid]);
 
   function cambiar(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -164,7 +186,7 @@ export default function MedicamentoFormPage() {
       </header>
       <MedicamentosNav />
 
-      {cargando || !dependientesCargados ? (
+      {!user?.uid || cargando || !dependientesCargados ? (
         <p role="status">Cargando…</p>
       ) : (
         <form className="placeholder-card nutricion-section" onSubmit={enviar}>

@@ -7,7 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "./modules/auth/AuthContext";
-import { ProtectedRoute } from "./modules/auth/ProtectedRoute";
+import { AuthLoadingScreen, ProtectedRoute } from "./modules/auth/ProtectedRoute";
 import { LoginPage } from "./modules/auth/LoginPage";
 import { RegisterPage } from "./modules/auth/RegisterPage";
 import { ProfilePage } from "./modules/auth/ProfilePage";
@@ -57,11 +57,7 @@ function GuestRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="loading-screen">
-        <p>Verificando sesion activa...</p>
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
 
   if (user) {
@@ -95,10 +91,14 @@ export function App() {
 }
 
 function AppLayout() {
-  const { user } = useAuth();
+  const { user, loading, authError } = useAuth();
   const location = useLocation();
   const mostrarFooter =
     Boolean(user) && !["/login", "/register"].includes(location.pathname);
+
+  if (loading || authError) {
+    return <AuthLoadingScreen error={authError} />;
+  }
 
   return (
     <div className="app-shell">
