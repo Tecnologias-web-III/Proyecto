@@ -13,7 +13,7 @@ import "./medicamentos.css";
 const formVacio = {
   nombre: "",
   dosis: "",
-  presentacion: PRESENTACIONES[0],
+  presentacion: PRESENTACIONES[0], 
   frecuencia: FRECUENCIAS[2],
   horarios: "",
   indicaciones: "",
