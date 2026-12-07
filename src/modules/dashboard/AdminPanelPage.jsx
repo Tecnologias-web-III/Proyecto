@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { deleteApp, initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
@@ -7873,6 +7874,7 @@ export function AdminPanelPage() {
           <span className="admin-eyebrow">Gestión institucional</span>
           <h1>Gestión Institucional</h1>
           <p>Revisión, evidencia y seguimiento de solicitudes ciudadanas.</p>
+          <Link className="chat-acceso-admin" to="/admin/chats">Abrir bandeja de chats</Link>
         </div>
         <div className="admin-institution">
           <span>ENTE RESPONSABLE</span>

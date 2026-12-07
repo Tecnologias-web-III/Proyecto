@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Integrar este match en las reglas activas del equipo. El rol y el nivel
+    // institucional de /usuarios deben estar protegidos contra autoasignación.
+    match /chats_tramites/{proveedor}/{tipo}/{id} {
+      function proveedorValido() {
+        return proveedor in ['municipalidad', 'clinica'];
+      }
+
+      function cuenta() {
+        return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+      }
+
+      function personalDelEnte() {
+        return request.auth != null && cuenta().get('activo', true) != false &&
+          ((proveedor == 'municipalidad' && cuenta().rol == 'admin_municipal') ||
+           (proveedor == 'clinica' && cuenta().rol in ['admin_salud', 'admin_farmacia']));
+      }
+
+      function director() {
+        return personalDelEnte() && cuenta().rol != 'admin_farmacia' &&
+          cuenta().get('nivelInstitucional', '') != 'colaborador';
+      }
+
+      function caso() {
+        let origen = tipo == 'tramites' ? 'tramites_comunidad' :
+          proveedor == 'municipalidad' ? 'reportes_infraestructura' : 'citas_nutricionales';
+        return get(/databases/$(database)/documents/$(origen)/$(id)).data;
+      }
+
+      function casoDelProveedor() {
+        return tipo == 'casos' || (tipo == 'tramites' &&
+          ((proveedor == 'municipalidad' && caso().area == 'Infraestructura') ||
+           (proveedor == 'clinica' && caso().area in ['Nutrición', 'Farmacia'])));
+      }
+
+      function propietario() {
+        return request.auth != null &&
+          ((tipo == 'canales' && id == request.auth.uid) ||
+           (casoDelProveedor() && caso().userId == request.auth.uid));
+      }
+
+      function participante() {
+        return proveedorValido() && tipo in ['canales', 'casos', 'tramites'] &&
+          (director() || propietario() ||
+           (personalDelEnte() && casoDelProveedor() && caso().get('asignadoAUid', '') == request.auth.uid));
+      }
+
+      allow get: if participante();
+      allow list: if proveedorValido() && tipo in ['canales', 'casos', 'tramites'] && director();
+      allow create: if proveedorValido() && propietario() &&
+        request.resource.data.keys().hasAll(['ciudadanoId', 'ciudadanoNombre', 'creadoEn']) &&
+        request.resource.data.keys().hasOnly(['ciudadanoId', 'ciudadanoNombre', 'creadoEn']) &&
+        request.resource.data.ciudadanoId == request.auth.uid &&
+        request.resource.data.ciudadanoNombre is string &&
+        request.resource.data.ciudadanoNombre.size() <= 120 &&
+        request.resource.data.creadoEn == request.time;
+
+      match /mensajes/{mensajeId} {
+        allow read: if participante();
+        allow create: if participante() &&
+          existsAfter(/databases/$(database)/documents/chats_tramites/$(proveedor)/$(tipo)/$(id)) &&
+          request.resource.data.keys().hasAll(['contenido', 'autorId', 'fecha']) &&
+          request.resource.data.keys().hasOnly(['contenido', 'autorId', 'fecha']) &&
+          request.resource.data.autorId == request.auth.uid &&
+          request.resource.data.contenido is string &&
+          request.resource.data.contenido.size() > 0 &&
+          request.resource.data.contenido.size() <= 300 &&
+          request.resource.data.fecha == request.time;
+      }
+    }
+  }
+}

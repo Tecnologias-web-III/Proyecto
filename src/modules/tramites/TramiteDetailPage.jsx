@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { cargarFavicon, codigoVisible, crearComprobante } from "./comprobanteTramite";
+import { rutaChatTramite } from "./chatTramitesData";
 import { cambiarEstado, historialComoArray, mostrarFecha, observarTramite, transiciones } from "./tramitesData";
 import { useGestionTramites } from "./useGestionTramites";
 import "./tramites.css";
@@ -35,6 +36,7 @@ function Detalle({ id, uid, gestor }) {
   ), [id]);
 
   const tramite = consulta?.tramite;
+  const rutaChat = tramite && rutaChatTramite(tramite);
   const autorizado = tramite && (tramite.userId === uid || gestor);
   const opciones = transiciones[tramite?.estado] ?? [];
   const referencia = tramite?.codigo || id;
@@ -142,6 +144,11 @@ function Detalle({ id, uid, gestor }) {
               </button>
               {rutasPorArea[tramite.area] && (
                 <Link to={rutasPorArea[tramite.area]}>Ir al módulo de {tramite.area}</Link>
+              )}
+              {rutaChat && (
+                <Link to={rutaChat}>
+                  Consultar por chat sobre este caso
+                </Link>
               )}
             </div>
             {errorPdf && <p role="alert">No se pudo abrir el comprobante. Inténtalo de nuevo.</p>}
