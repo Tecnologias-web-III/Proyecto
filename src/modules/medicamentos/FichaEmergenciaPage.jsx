@@ -1,4 +1,4 @@
-import { Save } from "lucide-react";
+import { useEffect, useState } from "react";
 import { HeartPulse, Phone, Save } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import MedicamentosNav from "./MedicamentosNav";
