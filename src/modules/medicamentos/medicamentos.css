@@ -385,3 +385,11 @@
     position: static;
   }
 }
+.med-volver {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: flex-start;
+  width: fit-content;
+  margin-bottom: 0.5rem;
+}

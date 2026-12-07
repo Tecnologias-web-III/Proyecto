@@ -117,7 +117,7 @@ function Historial({ uid }) {
   return (
     <section className="page-container tramites-page tramites-historial-page">
       <header className="page-header tramites-historial-header">
-        <Link to="/medicamentos" className="tramites-volver">Volver a Botiquín</Link>
+        <Link to="/botiquin" className="btn-secondary med-volver">← Volver a Botiquín</Link>
         <div className="tramites-tomas-heading">
           <div>
             <h1>Historial de tomas</h1>
