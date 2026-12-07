@@ -16,7 +16,7 @@ export const observarReportes = (recibir, fallar) => onSnapshot(collection(db, C
 export const obtenerReporte = async (id) => { const snap = await getDoc(doc(db, COLECCION_REPORTES, id)); return snap.exists() ? { id: snap.id, ...snap.data() } : null; };
 export async function guardarReporte(uid, payload, reporteId = null) {
   const prioridad = payload.prioridad ?? payload.severidad;
-  const datos = { titulo: String(payload.titulo || "").trim(), descripcion: String(payload.descripcion || "").trim(), categoria: CATEGORIAS_REPORTE.includes(payload.categoria) ? payload.categoria : "Infraestructura", prioridad: PRIORIDADES_REPORTE.includes(prioridad) ? prioridad : "Media", estado: ESTADOS_REPORTE.includes(payload.estado) ? payload.estado : "Pendiente", fotoURL: String(payload.fotoURL || ""), imagenUrl: String(payload.fotoURL || ""), latitud: numero(payload.latitud), longitud: numero(payload.longitud), actualizadoEn: serverTimestamp() };
+  const datos = { titulo: String(payload.titulo || "").trim(), descripcion: String(payload.descripcion || "").trim().slice(0, 300), categoria: CATEGORIAS_REPORTE.includes(payload.categoria) ? payload.categoria : "Infraestructura", prioridad: PRIORIDADES_REPORTE.includes(prioridad) ? prioridad : "Media", estado: ESTADOS_REPORTE.includes(payload.estado) ? payload.estado : "Pendiente", fotoURL: String(payload.fotoURL || ""), imagenUrl: String(payload.fotoURL || ""), latitud: numero(payload.latitud), longitud: numero(payload.longitud), actualizadoEn: serverTimestamp() };
   if (reporteId) {
     const actual = await getDoc(doc(db, COLECCION_REPORTES, reporteId));
     if (!actual.exists() || actual.data().userId !== uid) throw new Error("Solo el usuario que creó el reporte puede editarlo.");
