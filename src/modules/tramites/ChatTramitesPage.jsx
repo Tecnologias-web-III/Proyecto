@@ -146,7 +146,9 @@ function ChatCiudadano({ proveedor, canal, uid, nombre }) {
         <select value={tramiteId || seleccionAnterior}
           onChange={(event) => setParametros(event.target.value ? { tramite: event.target.value } : {})}>
           <option value="">Consulta general</option>
-          {seleccionAnterior && <option value={seleccionAnterior} disabled>{registro?.titulo || "Caso seleccionado"}</option>}
+          {seleccionAnterior && <option value={seleccionAnterior} disabled>
+            {registro?.titulo || registro?.motivo || registro?.descripcion || "Caso seleccionado"}
+          </option>}
           {tramiteId && !tramite && <option value={tramiteId} disabled>Trámite seleccionado</option>}
           {tramitesDelEnte.map((item) => <option key={item.id} value={item.id}>
             {codigoVisible(item.codigo || item.id)}{item.descripcion ? ` · ${item.descripcion.slice(0, 80)}` : ""}
