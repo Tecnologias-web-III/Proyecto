@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import { addDoc, arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
 
 export const COLECCION_REPORTES = "reportes_infraestructura";
@@ -28,6 +28,16 @@ export async function eliminarReporte(id, uid) {
   const actual = await getDoc(doc(db, COLECCION_REPORTES, id));
   if (!actual.exists() || actual.data().userId !== uid) throw new Error("Solo el usuario que creó el reporte puede eliminarlo.");
   await deleteDoc(doc(db, COLECCION_REPORTES, id));
+}
+export async function confirmarIncidencia(id, uid) {
+  if (!uid) throw new Error("Debes iniciar sesión para confirmar una incidencia.");
+  const referencia = doc(db, COLECCION_REPORTES, id);
+  const actual = await getDoc(referencia);
+  if (!actual.exists()) throw new Error("El reporte ya no existe.");
+  const confirmaciones = actual.data().vecinosConfirmaron || [];
+  if (confirmaciones.includes(uid)) return confirmaciones;
+  await updateDoc(referencia, { vecinosConfirmaron: arrayUnion(uid), actualizadoEn: serverTimestamp() });
+  return [...confirmaciones, uid];
 }
 export const observarEspecialistas = (recibir, fallar) => onSnapshot(collection(db, COLECCION_ESPECIALISTAS), (snap) => recibir(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"))), fallar);
 export async function guardarEspecialista(uid, payload, especialistaId = null) {

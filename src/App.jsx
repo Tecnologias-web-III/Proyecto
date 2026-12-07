@@ -27,6 +27,7 @@ import ReportesListPage from "./modules/infraestructura/ReportesListPage";
 import ReporteFormPage from "./modules/infraestructura/ReporteFormPage";
 import ReporteDetailPage from "./modules/infraestructura/ReporteDetailPage";
 import EspecialistasCatalogo from "./modules/infraestructura/EspecialistasCatalogo";
+import MapaComunitarioPage from "./modules/infraestructura/MapaComunitarioPage";
 
 function ModuloEnDesarrollo({ titulo, responsable, descripcion, children }) {
   if (titulo.includes("Infraestructura")) {
@@ -38,6 +39,7 @@ function ModuloEnDesarrollo({ titulo, responsable, descripcion, children }) {
         <Route path="reportes/editar/:reporteId" element={<ReporteFormPage />} />
         <Route path="reportes/:reporteId" element={<ReporteDetailPage />} />
         <Route path="especialistas" element={<EspecialistasCatalogo />} />
+        <Route path="mapa" element={<MapaComunitarioPage />} />
         <Route path="*" element={<Navigate to="reportes" replace />} />
       </Routes>
     );

@@ -42,7 +42,6 @@ Costa Rica Conecta soluciona este problema centralizando en un mismo portal web 
 <img width="8192" height="7162" alt="Firebase Profile Management Flow-2026-11-28-214839" src="https://github.com/user-attachments/assets/666d964d-553b-4753-a52c-f8a119bf1429" />
 
 
-3.2 Mantenimiento de Infraestructura Cantonal - Persona 2
 
 <img width="5955" height="6625" alt="Untitled diagram-2026-11-26-000753" src="https://github.com/user-attachments/assets/50616ebe-3985-4775-943b-8395dfea93f1" />
 

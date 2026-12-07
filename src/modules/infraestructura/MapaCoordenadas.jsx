@@ -2,29 +2,42 @@ import { useRef } from "react";
 import { ExternalLink, MapPin } from "lucide-react";
 
 const CENTRO_CR = { lat: 9.93, lng: -84.08 };
-const DELTA = 0.012;
+const SEVERIDAD_COLOR = { Alta: "#b33b3b", Media: "#c17c18", Baja: "#137a6b" };
 
-export default function MapaCoordenadas({ latitud, longitud, onChange }) {
+function coordenadasMapa(marcadores) {
+  const validos = marcadores.map((item) => ({ ...item, lat: Number(item.latitud), lng: Number(item.longitud) })).filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng));
+  if (!validos.length) return { centro: CENTRO_CR, delta: 0.012, puntos: [] };
+  const minLat = Math.min(...validos.map((item) => item.lat)); const maxLat = Math.max(...validos.map((item) => item.lat));
+  const minLng = Math.min(...validos.map((item) => item.lng)); const maxLng = Math.max(...validos.map((item) => item.lng));
+  const delta = Math.max(0.012, maxLat - minLat, maxLng - minLng) * 0.7;
+  return { centro: { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 }, delta, puntos: validos };
+}
+
+export default function MapaCoordenadas({ latitud, longitud, onChange, marcadores = [] }) {
   const ref = useRef(null);
-  const lat = Number(latitud); const lng = Number(longitud);
-  const tienePunto = latitud !== "" && longitud !== "" && Number.isFinite(lat) && Number.isFinite(lng);
-  const centro = tienePunto ? { lat, lng } : CENTRO_CR;
-  const bbox = [centro.lng - DELTA, centro.lat - DELTA, centro.lng + DELTA, centro.lat + DELTA].map((valor) => valor.toFixed(5)).join("%2C");
-  const mapa = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${tienePunto ? `&marker=${lat.toFixed(5)}%2C${lng.toFixed(5)}` : ""}`;
+  const propios = latitud !== undefined ? [{ latitud, longitud, severidad: "Alta", id: "seleccion" }] : [];
+  const datos = marcadores.length ? marcadores : propios;
+  const mapaDatos = coordenadasMapa(datos);
+  const tienePunto = latitud !== undefined && latitud !== "" && longitud !== "" && Number.isFinite(Number(latitud)) && Number.isFinite(Number(longitud));
+  const centro = tienePunto && !marcadores.length ? { lat: Number(latitud), lng: Number(longitud) } : mapaDatos.centro;
+  const delta = tienePunto && !marcadores.length ? 0.012 : mapaDatos.delta;
+  const bbox = [centro.lng - delta, centro.lat - delta, centro.lng + delta, centro.lat + delta].map((valor) => valor.toFixed(5)).join("%2C");
+  const mapa = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik`;
   const externo = `https://www.openstreetmap.org/?mlat=${centro.lat.toFixed(5)}&mlon=${centro.lng.toFixed(5)}#map=15/${centro.lat.toFixed(5)}/${centro.lng.toFixed(5)}`;
   const seleccionar = (evento) => {
     if (!onChange) return;
     const rect = ref.current.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (evento.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (evento.clientY - rect.top) / rect.height));
-    onChange({ latitud: (centro.lat + (0.5 - y) * DELTA * 2).toFixed(6), longitud: (centro.lng + (x - 0.5) * DELTA * 2).toFixed(6) });
+    onChange({ latitud: (centro.lat + (0.5 - y) * delta * 2).toFixed(6), longitud: (centro.lng + (x - 0.5) * delta * 2).toFixed(6) });
   };
-  const markerLeft = tienePunto ? "50%" : "50%"; const markerTop = tienePunto ? "50%" : "50%";
+  const posicion = (item) => ({ left: `${50 + ((Number(item.longitud) - centro.lng) / (delta * 2)) * 100}%`, top: `${50 - ((Number(item.latitud) - centro.lat) / (delta * 2)) * 100}%` });
 
   return <div className="infra-map-wrap" ref={ref}>
     <iframe className="infra-map" title="Mapa de ubicación del reporte" src={mapa} loading="lazy" />
-    {onChange && <button type="button" className="infra-map-selector" onClick={seleccionar} aria-label="Seleccionar ubicación en el mapa">{tienePunto && <span className="infra-map-marker" style={{ left: markerLeft, top: markerTop }} />}</button>}
-    <div className="infra-map-caption"><span><MapPin size={16} aria-hidden="true" /> {tienePunto ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "Costa Rica · selecciona un punto"}</span><a href={externo} target="_blank" rel="noreferrer" className="infra-map-link">Abrir mapa ampliado <ExternalLink size={14} aria-hidden="true" /></a></div>
+    {onChange && <button type="button" className="infra-map-selector" onClick={seleccionar} aria-label="Seleccionar ubicación en el mapa">{tienePunto && <span className="infra-map-marker" style={{ left: "50%", top: "50%" }} />}</button>}
+    {!onChange && mapaDatos.puntos.map((item) => <span key={item.id} className="infra-map-marker community-marker" title={item.titulo} style={{ ...posicion(item), background: SEVERIDAD_COLOR[item.severidad] || SEVERIDAD_COLOR.Media }} />)}
+    <div className="infra-map-caption"><span><MapPin size={16} aria-hidden="true" /> {onChange && tienePunto ? `${Number(latitud).toFixed(5)}, ${Number(longitud).toFixed(5)}` : onChange ? "Costa Rica · selecciona un punto" : `${mapaDatos.puntos.length} reporte${mapaDatos.puntos.length === 1 ? "" : "s"} activo${mapaDatos.puntos.length === 1 ? "" : "s"}`}</span><a href={externo} target="_blank" rel="noreferrer" className="infra-map-link">Abrir mapa ampliado <ExternalLink size={14} aria-hidden="true" /></a></div>
   </div>;
 }
 
