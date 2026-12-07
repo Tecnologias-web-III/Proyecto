@@ -5,19 +5,11 @@ import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
 import MedicamentosNav, { useMedBasePath } from "./MedicamentosNav";
 import {
-  PRESENTACIONES, FRECUENCIAS, eliminarDependiente, eliminarMedicamento, esStockCritico,
-  guardarDependiente, observarDependientes, observarMedicamentos,
+  PRESENTACIONES, FRECUENCIAS, eliminarMedicamento, esStockCritico,
+  observarDependientes, observarMedicamentos,
   registrarToma, solicitarReposicion,
 } from "./medicamentosData";
 import "./medicamentos.css";
-
-const dependienteVacio = {
-  nombreCompleto: "",
-  cedula: "", 
-  edad: "",
-  parentesco: "",
-  alergiasNotas: "",
-};
 
 export default function MedicamentosListPage() {
   const { user, userData } = useAuth();
@@ -28,11 +20,6 @@ export default function MedicamentosListPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
-  const [mostrarDependiente, setMostrarDependiente] = useState(false);
-  const [formDependiente, setFormDependiente] = useState(dependienteVacio);
-  const [dependienteEditandoId, setDependienteEditandoId] = useState(null);
-  const [aEliminarDependiente, setAEliminarDependiente] = useState(null);
-  const [guardandoDependiente, setGuardandoDependiente] = useState(false);
   const [filtroPresentacion, setFiltroPresentacion] = useState("");
   const [filtroFrecuencia, setFiltroFrecuencia] = useState("");
   const [filtroStock, setFiltroStock] = useState("");
@@ -41,14 +28,11 @@ export default function MedicamentosListPage() {
   const [procesandoTomaId, setProcesandoTomaId] = useState(() => new Set());
   const [procesandoId, setProcesandoId] = useState(() => new Set());
 
+  // las personas a mi cargo las asigna el funcionario, aquí solo las cargo
   useEffect(() => {
     if (!user?.uid) {
       setContexto("personal");
       setDependientes([]);
-      setMostrarDependiente(false);
-      setDependienteEditandoId(null);
-      setFormDependiente(dependienteVacio);
-      setAEliminarDependiente(null);
       setAEliminar(null);
       return undefined;
     }
@@ -56,6 +40,13 @@ export default function MedicamentosListPage() {
       setError("No se pudieron cargar las personas a tu cargo.");
     });
   }, [user?.uid]);
+
+  // si dejan de asignarme a la persona que estaba viendo, vuelvo a mi perfil
+  useEffect(() => {
+    if (contexto !== "personal" && !dependientes.some((item) => item.id === contexto)) {
+      setContexto("personal");
+    }
+  }, [contexto, dependientes]);
 
   const propietario = useMemo(() => {
     if (contexto === "personal") {
@@ -117,45 +108,11 @@ export default function MedicamentosListPage() {
     ? `?propietario=${encodeURIComponent(propietario.id)}&tipo=${propietario.tipo}&nombre=${encodeURIComponent(propietario.nombre)}`
     : "";
 
-  async function registrarPersona(event) {
-    event.preventDefault();
-    if (!user?.uid || guardandoDependiente) return;
-    setGuardandoDependiente(true);
-    setError("");
-    try {
-      const id = await guardarDependiente(user.uid, formDependiente, dependienteEditandoId);
-      setDependientes((actuales) => {
-        const dependiente = { ...formDependiente, id, cuidadorUid: user.uid };
-        return dependienteEditandoId
-          ? actuales.map((actual) => actual.id === id ? dependiente : actual)
-          : [...actuales.filter((actual) => actual.id !== id), dependiente];
-      });
-      setFormDependiente(dependienteVacio);
-      setDependienteEditandoId(null);
-      setMostrarDependiente(false);
-      if (!dependienteEditandoId) setContexto(id);
-      setAviso(dependienteEditandoId ? "Datos del adulto mayor actualizados." : "Adulto mayor agregado a las personas a tu cargo.");
-    } catch (errorGuardar) {
-      setError(errorGuardar.message || "No se pudo guardar a la persona dependiente.");
-    } finally {
-      setGuardandoDependiente(false);
-    }
-  }
-
-  async function confirmarEliminarDependiente() {
-    if (!aEliminarDependiente || ocupado) return;
-    setOcupado(true);
-    try {
-      await eliminarDependiente(aEliminarDependiente.id, user.uid);
-      if (contexto === aEliminarDependiente.id) setContexto("personal");
-      setAviso("Adulto mayor eliminado de las personas a tu cargo.");
-      setError("");
-    } catch (errorEliminar) {
-      setError(errorEliminar.message || "No se pudo eliminar al adulto mayor.");
-    } finally {
-      setOcupado(false);
-      setAEliminarDependiente(null);
-    }
+  function cambiarContexto(id) {
+    setContexto(id);
+    setFiltroPresentacion("");
+    setFiltroFrecuencia("");
+    setFiltroStock("");
   }
 
   async function registrarAdherencia(medicamento) {
@@ -228,20 +185,14 @@ export default function MedicamentosListPage() {
       {error && <div className="alert-error" role="alert">{error}</div>}
       {aviso && <div className="alert-success" role="status">{aviso}</div>}
 
-      {user?.uid && (
+      {/* esta sección solo aparece si el funcionario me asignó a alguien */}
+      {dependientes.length > 0 && (
         <section className="placeholder-card nutricion-section med-contexto">
           <div className="med-owner-header">
             <div className="med-owner-header-copy">
-              <h2>Personas a mi cargo (Adulto Mayor)</h2>
+              <h2>Personas a mi cargo</h2>
               <span className="med-owner-label">Gestionando botiquín de</span>
             </div>
-            <button type="button" className="nutricion-btn-sm med-owner-add" onClick={() => {
-              setMostrarDependiente((visible) => !visible);
-              setDependienteEditandoId(null);
-              setFormDependiente(dependienteVacio);
-            }}>
-              {mostrarDependiente ? "Cancelar" : "+ Agregar adulto mayor"}
-            </button>
           </div>
           <div className="med-owner-bar">
             <div className="med-owner-pills" role="group" aria-label="Seleccionar botiquín">
@@ -249,12 +200,7 @@ export default function MedicamentosListPage() {
                 type="button"
                 className={`med-owner-pill${contexto === "personal" ? " is-selected" : ""}`}
                 aria-pressed={contexto === "personal"}
-                onClick={() => {
-                  setContexto("personal");
-                  setFiltroPresentacion("");
-                  setFiltroFrecuencia("");
-                  setFiltroStock("");
-                }}
+                onClick={() => cambiarContexto("personal")}
               >
                 Mi perfil
               </button>
@@ -264,40 +210,13 @@ export default function MedicamentosListPage() {
                   className={`med-owner-pill${contexto === dependiente.id ? " is-selected" : ""}`}
                   aria-pressed={contexto === dependiente.id}
                   key={dependiente.id}
-                  onClick={() => {
-                    setContexto(dependiente.id);
-                    setFiltroPresentacion("");
-                    setFiltroFrecuencia("");
-                    setFiltroStock("");
-                  }}
+                  onClick={() => cambiarContexto(dependiente.id)}
                 >
                   {dependiente.nombreCompleto}
                 </button>
               ))}
             </div>
           </div>
-          {mostrarDependiente && (
-            <form className="nutricion-grid" onSubmit={registrarPersona}>
-              <label className="nutricion-field">Nombre completo
-                <input value={formDependiente.nombreCompleto} maxLength={120} required onChange={(event) => setFormDependiente({ ...formDependiente, nombreCompleto: event.target.value })} />
-              </label>
-              <label className="nutricion-field">Cédula
-                <input value={formDependiente.cedula} maxLength={30} required onChange={(event) => setFormDependiente({ ...formDependiente, cedula: event.target.value })} />
-              </label>
-              <label className="nutricion-field">Edad
-                <input type="number" min="65" max="120" step="1" value={formDependiente.edad} required onChange={(event) => setFormDependiente({ ...formDependiente, edad: event.target.value })} />
-              </label>
-              <label className="nutricion-field">Parentesco
-                <input value={formDependiente.parentesco} maxLength={60} required onChange={(event) => setFormDependiente({ ...formDependiente, parentesco: event.target.value })} />
-              </label>
-              <label className="nutricion-field">Alergias y notas
-                <textarea rows={2} maxLength={500} value={formDependiente.alergiasNotas} onChange={(event) => setFormDependiente({ ...formDependiente, alergiasNotas: event.target.value })} />
-              </label>
-              <button type="submit" className="btn-primary" disabled={guardandoDependiente}>
-                {guardandoDependiente ? "Guardando…" : dependienteEditandoId ? "Guardar cambios" : "Guardar persona"}
-              </button>
-            </form>
-          )}
           {dependienteActivo && (
             <div className="med-dependent-summary">
               <div>
@@ -308,20 +227,6 @@ export default function MedicamentosListPage() {
                   {(userData?.correo || user?.email) ? ` · ${userData?.correo || user.email}` : ""}
                 </span>
                 <span>Alergias y notas: {dependienteActivo.alergiasNotas || "Sin alergias registradas"}</span>
-              </div>
-              <div className="nutricion-actions">
-                <button type="button" className="nutricion-btn-sm" onClick={() => {
-                  setDependienteEditandoId(dependienteActivo.id);
-                  setFormDependiente({
-                    nombreCompleto: dependienteActivo.nombreCompleto || "",
-                    cedula: dependienteActivo.cedula || "",
-                    edad: String(dependienteActivo.edad || ""),
-                    parentesco: dependienteActivo.parentesco || "",
-                    alergiasNotas: dependienteActivo.alergiasNotas || "",
-                  });
-                  setMostrarDependiente(true);
-                }}>Editar</button>
-                <button type="button" className="nutricion-btn-sm is-danger" onClick={() => setAEliminarDependiente(dependienteActivo)}>Eliminar</button>
               </div>
             </div>
           )}
@@ -451,17 +356,6 @@ export default function MedicamentosListPage() {
         onConfirm={confirmarEliminar}
         onCancel={() => { if (!ocupado) setAEliminar(null); }}
       />
-      <ConfirmDialog
-        open={Boolean(aEliminarDependiente)}
-        danger
-        title="Eliminar adulto mayor"
-        description={aEliminarDependiente ? `¿Eliminar a ${aEliminarDependiente.nombreCompleto} de las personas a tu cargo?` : ""}
-        confirmLabel={ocupado ? "Eliminando…" : "Eliminar"}
-        cancelLabel="Conservar"
-        confirmDisabled={ocupado}
-        onConfirm={confirmarEliminarDependiente}
-        onCancel={() => { if (!ocupado) setAEliminarDependiente(null); }}
-      />
     </section>
   );
-}
+} 
