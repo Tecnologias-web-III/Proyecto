@@ -713,9 +713,10 @@ function MensajeColeccion({ datos, vacio }) {
 
 function VentanaGestion({ titulo, cerrar, children, className = "", estado }) {
   const esGestionCaso = className === "admin-case-modal";
+  const esFinalizarExpediente = className === "admin-finalize-modal";
   useModalScrollLock(true);
   return (
-    <div className={`admin-modal-backdrop${esGestionCaso ? " admin-case-modal-backdrop" : ""}`} onMouseDown={cerrar}>
+    <div className={`admin-modal-backdrop${esGestionCaso ? " admin-case-modal-backdrop" : ""}${esFinalizarExpediente ? " admin-finalize-modal-backdrop" : ""}`} onMouseDown={cerrar}>
       <section
         className={`admin-modal${className ? ` ${className}` : ""}`}
         role="dialog"
@@ -728,9 +729,11 @@ function VentanaGestion({ titulo, cerrar, children, className = "", estado }) {
             <h2 id="admin-modal-title">{titulo}</h2>
             {estado && <span className={`admin-state ${claseEstadoAdministrativo(estado)}`}>{estado}</span>}
           </div>
-          <button type="button" className="admin-close" onClick={cerrar} aria-label="Cerrar">
-            Cerrar
-          </button>
+          {!esFinalizarExpediente && (
+            <button type="button" className="admin-close" onClick={cerrar} aria-label="Cerrar">
+              Cerrar
+            </button>
+          )}
         </div>
         {children}
       </section>
@@ -5631,8 +5634,190 @@ function CitaStepperAdministrativo({ cita }) {
   );
 }
 
+function FinalizarExpedienteModal({ cita, responsable, cerrar, completada }) {
+  const [comentario, setComentario] = useState("");
+  const [archivo, setArchivo] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+  const pacienteUid = cita.usuarioId || cita.userId || "";
+  const pacienteNombre = cita.usuarioNombre || cita.nombrePaciente || "Paciente";
+  const informeClinico = historialComoArray(cita.historial)
+    .find((movimiento) => movimiento.tipoEvento === "informe_clinico");
+  const especialista = cita.doctorAsignadoNombre
+    || cita.doctorAsignado
+    || cita.asignadoANombre
+    || cita.especialistaNombre
+    || informeClinico?.doctorAsignadoNombre
+    || informeClinico?.responsableNombre
+    || "Especialista no indicado";
+  const fecha = cita.fechaConfirmada || cita.fechaAsignada || cita.fechaCita || cita.fecha || "—";
+  const hora = cita.horaConfirmada || cita.horaAsignada || cita.horaCita || "—";
+  const diagnostico = cita.diagnosticoClinico
+    || cita.evolucionClinica
+    || informeClinico?.observacion?.split("\n\n")[0]
+    || "El especialista no registró un diagnóstico.";
+
+  function cerrarModal() {
+    if (!guardando) cerrar();
+  }
+
+  async function finalizar(event) {
+    event.preventDefault();
+    if (guardando) return;
+    if (!db || !cita.id) {
+      setError(!db
+        ? "Firestore no está disponible. Intenta de nuevo más tarde."
+        : "No se pudo identificar la cita para finalizarla.");
+      return;
+    }
+    if (!pacienteUid) {
+      setError("No se pudo identificar al ciudadano para enviar la notificación.");
+      return;
+    }
+    const comentarioFinal = comentario.trim();
+    if (comentarioFinal.length > 300) {
+      setError("El comentario no puede superar los 300 caracteres.");
+      return;
+    }
+
+    setGuardando(true);
+    setError("");
+    try {
+      const evidenciaUrl = archivo ? await subirImagen(archivo, "nutricion") : "";
+      const citaRef = doc(db, "citas_nutricionales", cita.id);
+      const auditoriaRef = doc(collection(db, "auditoria"));
+      const notificacionRef = doc(collection(db, "notificaciones"));
+      const fechaCierre = new Date().toISOString();
+      const mensajePaciente = comentarioFinal
+        ? `Tu consulta ha sido finalizada y resuelta. ${comentarioFinal}`
+        : "Tu consulta ha sido finalizada y resuelta.";
+      const resultado = await runTransaction(db, async (transaction) => {
+        const citaSnapshot = await transaction.get(citaRef);
+        if (!citaSnapshot.exists()) throw new Error("La cita ya no está disponible.");
+        const actual = citaSnapshot.data();
+        if (!normalizarTexto(actual.estado).startsWith("atendida")) {
+          throw new Error("La cita ya no está pendiente de finalización administrativa.");
+        }
+        const movimiento = {
+          estado: "Finalizada",
+          observacion: "Expediente finalizado administrativamente.",
+          observacionPaciente: comentarioFinal,
+          evidenciaUrl,
+          fecha: fechaCierre,
+          tipoEvento: "cierre_administrativo",
+          responsableUid: responsable.responsableUid || "",
+          responsableNombre: responsable.responsableNombre || "",
+          responsableCorreo: responsable.responsableCorreo || "",
+          responsableCargo: responsable.responsableCargo || "",
+        };
+        const actualizacion = {
+          estado: "Finalizada",
+          comentarioFinal,
+          observacionPaciente: comentarioFinal,
+          mensajePaciente: comentarioFinal,
+          indicacionesSeguimiento: comentarioFinal,
+          finalizadaEn: serverTimestamp(),
+          actualizadoEn: serverTimestamp(),
+          historial: [...historialComoArray(actual.historial), movimiento],
+          ...(evidenciaUrl ? { evidenciaResolucionUrl: evidenciaUrl } : {}),
+        };
+        transaction.update(citaRef, actualizacion);
+        transaction.set(auditoriaRef, {
+          modulo: "Citas y Consultas",
+          coleccion: "citas_nutricionales",
+          documentoId: cita.id,
+          accion: "Expediente finalizado administrativamente",
+          estado: "Finalizada",
+          pacienteUid,
+          pacienteNombre,
+          detalle: comentarioFinal || "Consulta finalizada y resuelta.",
+          evidenciaUrl,
+          responsableUid: responsable.responsableUid || "",
+          responsableNombre: responsable.responsableNombre || "",
+          responsableCorreo: responsable.responsableCorreo || "",
+          creadoEn: serverTimestamp(),
+        });
+        transaction.set(notificacionRef, {
+          userId: pacienteUid,
+          usuarioId: pacienteUid,
+          tipo: "Cita",
+          titulo: "Consulta finalizada y resuelta",
+          mensaje: mensajePaciente,
+          citaId: cita.id,
+          leida: false,
+          creadoEn: serverTimestamp(),
+        });
+        return {
+          estado: "Finalizada",
+          comentarioFinal,
+          observacionPaciente: comentarioFinal,
+          mensajePaciente: comentarioFinal,
+          indicacionesSeguimiento: comentarioFinal,
+          evidenciaResolucionUrl: evidenciaUrl,
+          finalizadaEn: fechaCierre,
+          historial: [...historialComoArray(actual.historial), movimiento],
+        };
+      });
+      completada("El expediente fue finalizado y el ciudadano recibió una notificación.", resultado);
+    } catch (guardarError) {
+      setError(guardarError.message || "No se pudo finalizar el expediente.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <VentanaGestion
+      titulo="Finalizar expediente"
+      cerrar={cerrarModal}
+      className="admin-finalize-modal"
+    >
+      <form className="admin-finalize-form" onSubmit={finalizar}>
+        <dl className="admin-finalize-summary">
+          <div><dt>Paciente</dt><dd>{pacienteNombre}</dd></div>
+          <div><dt>Especialista que atendió</dt><dd>{especialista}</dd></div>
+          <div><dt>Fecha y hora de consulta</dt><dd>{fecha} · {hora}</dd></div>
+        </dl>
+        <section className="admin-finalize-diagnosis">
+          <h3>Diagnóstico registrado</h3>
+          <p>{diagnostico}</p>
+        </section>
+        <label className="admin-finalize-field">
+          Comentario para el paciente
+          <textarea
+            rows={3}
+            maxLength={300}
+            value={comentario}
+            onChange={(event) => setComentario(event.target.value)}
+          />
+          <span className="admin-character-count">{comentario.length} / 300 caracteres</span>
+        </label>
+        <label className="admin-finalize-field">
+          Adjuntar evidencia de resolución
+          <input
+            type="file"
+            accept="image/*,.pdf"
+            onChange={(event) => setArchivo(event.target.files?.[0] || null)}
+          />
+          {archivo && <span className="admin-finalize-file-name">{archivo.name}</span>}
+        </label>
+        {error && <p className="admin-error" role="alert">{error}</p>}
+        <footer className="admin-finalize-footer">
+          <button type="button" className="admin-cancel-button" onClick={cerrarModal} disabled={guardando}>
+            Cancelar
+          </button>
+          <button type="submit" className="admin-action-button admin-primary-action" disabled={guardando}>
+            {guardando ? "Finalizando…" : "Finalizar cita"}
+          </button>
+        </footer>
+      </form>
+    </VentanaGestion>
+  );
+}
+
 function CitasPorAsignarPanel({ citas, doctores, responsable, turnosMedicos = [] }) {
   const [seleccionada, setSeleccionada] = useState(null);
+  const [expedientePorFinalizar, setExpedientePorFinalizar] = useState(null);
   const [expedienteLectura, setExpedienteLectura] = useState(null);
   const [actualizacionesLocales, setActualizacionesLocales] = useState({});
   const [pagina, setPagina] = useState(1);
@@ -5651,7 +5836,9 @@ function CitasPorAsignarPanel({ citas, doctores, responsable, turnosMedicos = []
     !["cancelada", "rechazada", "finalizada", "no asistio"].includes(normalizarTexto(cita.estado)));
   const pendientesCount = citasVisibles.filter((cita) => normalizarTexto(cita.estado) === "pendiente").length;
   const contarEstado = (estadoContado) => registrosCitas.filter((cita) =>
-    normalizarTexto(cita.estado) === normalizarTexto(estadoContado)).length;
+    normalizarTexto(estadoContado) === "atendida por especialista"
+      ? normalizarTexto(cita.estado).startsWith("atendida")
+      : normalizarTexto(cita.estado) === normalizarTexto(estadoContado)).length;
   const coincidePrioridad = (cita) => prioridadFiltro === "todas" || prioridadDe(cita) === prioridadFiltro;
   const idsEspecialistaAsignados = (cita) => [
     cita.doctorId,
@@ -5664,7 +5851,10 @@ function CitasPorAsignarPanel({ citas, doctores, responsable, turnosMedicos = []
       ? !idsEspecialistaAsignados(cita).length
       : idsEspecialistaAsignados(cita).includes(asignacionFiltro));
   const citasActivasFiltradas = citasVisibles.filter((cita) =>
-    (estadoFiltro === "activas" || normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro))
+    (estadoFiltro === "activas"
+      || (normalizarTexto(estadoFiltro) === "atendida por especialista"
+        ? normalizarTexto(cita.estado).startsWith("atendida")
+        : normalizarTexto(cita.estado) === normalizarTexto(estadoFiltro)))
     && coincidePrioridad(cita)
     && coincideEspecialista(cita),
   ).sort((a, b) => {
@@ -5820,9 +6010,19 @@ function CitasPorAsignarPanel({ citas, doctores, responsable, turnosMedicos = []
                           <span className={`admin-priority is-${normalizarTexto(prioridadDe(cita))}`}>Prioridad {prioridadDe(cita)}</span>
                           <span className={`admin-state ${claseEstadoAdministrativo(estadoDe(cita, "cita"))}`}>{cita.estado}</span>
                         </div>
-                        <button type="button" className="admin-action-button admin-primary-action" onClick={() => setSeleccionada(cita)}>
-                          Gestionar Expediente
-                        </button>
+                        {normalizarTexto(cita.estado).startsWith("atendida") ? (
+                          <button
+                            type="button"
+                            className="admin-action-button admin-primary-action"
+                            onClick={() => setExpedientePorFinalizar(cita)}
+                          >
+                            Finalizar expediente
+                          </button>
+                        ) : (
+                          <button type="button" className="admin-action-button admin-primary-action" onClick={() => setSeleccionada(cita)}>
+                            Gestionar Expediente
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}
@@ -5904,6 +6104,25 @@ function CitasPorAsignarPanel({ citas, doctores, responsable, turnosMedicos = []
               }));
             }
             setSeleccionada(null);
+            setAviso(texto);
+          }}
+        />
+      )}
+      {expedientePorFinalizar && (
+        <FinalizarExpedienteModal
+          cita={expedientePorFinalizar}
+          responsable={responsable}
+          cerrar={() => setExpedientePorFinalizar(null)}
+          completada={(texto, datosActualizados) => {
+            const citaId = expedientePorFinalizar.id;
+            setActualizacionesLocales((previo) => ({
+              ...previo,
+              [citaId]: {
+                ...previo[citaId],
+                ...datosActualizados,
+              },
+            }));
+            setExpedientePorFinalizar(null);
             setAviso(texto);
           }}
         />

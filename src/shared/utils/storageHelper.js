@@ -23,8 +23,10 @@ export async function subirImagen(archivo, bucket) {
     throw new Error("No se selecciono ningun archivo de imagen.");
   }
 
-  if (!archivo.type?.startsWith("image/")) {
-    throw new Error("El archivo seleccionado no es una imagen.");
+  const esPdfNutricion = bucket === "nutricion"
+    && (archivo.type === "application/pdf" || archivo.name?.toLowerCase().endsWith(".pdf"));
+  if (!archivo.type?.startsWith("image/") && !esPdfNutricion) {
+    throw new Error("El archivo seleccionado debe ser una imagen o un PDF.");
   }
 
   const extension = archivo.name?.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase() || "";
