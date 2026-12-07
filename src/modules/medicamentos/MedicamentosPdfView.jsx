@@ -145,4 +145,4 @@ export default function MedicamentosPdfView() {
       )}
     </section>
   );
-}
+} 

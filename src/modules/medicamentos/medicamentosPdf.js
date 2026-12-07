@@ -67,7 +67,7 @@ export function generarPdfMedicamentos({ paciente, emision, botiquin, reabastece
   pdf.setFontSize(10);
   pdf.setTextColor(VERDE);
   pdf.text("Reporte de botiquín y medicamentos por reabastecer", 14, 25);
-
+ 
   pdf.setFont("helvetica", "normal");
   pdf.setTextColor("#516475");
   pdf.text(`Paciente: ${paciente}`, 14, 33);
