@@ -80,6 +80,11 @@
   min-width: 0;
 }
 
+.navbar-notif-wrap,
+.navbar-user-wrap {
+  display: contents;
+}
+
 .navbar-profile {
   display: inline-flex;
   flex: 0 0 40px;
