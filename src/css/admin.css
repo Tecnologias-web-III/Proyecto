@@ -5492,6 +5492,167 @@
   font: inherit;
 }
 
+.admin-modal.admin-finalize-modal {
+  width: min(100%, 620px);
+  max-height: none;
+  overflow: visible;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border-color: #dce6ef;
+  background: #ffffff;
+  color: #114b72;
+}
+
+.admin-modal-backdrop.admin-finalize-modal-backdrop {
+  overflow: hidden;
+}
+
+.admin-finalize-modal .admin-modal-heading {
+  margin-bottom: 0.85rem;
+}
+
+.admin-finalize-modal .admin-modal-heading h2 {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-finalize-modal .admin-close {
+  border-color: #dce6ef;
+  color: #114b72;
+  background: #ffffff;
+}
+
+.admin-finalize-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.admin-finalize-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.admin-finalize-summary > div {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #dce6ef;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.admin-finalize-summary > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.admin-finalize-summary dt {
+  margin-bottom: 0.2rem;
+  color: #137a6b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.admin-finalize-summary dd {
+  margin: 0;
+  color: #114b72;
+  overflow-wrap: anywhere;
+}
+
+.admin-finalize-diagnosis {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.75rem;
+  border: 1px solid #dce6ef;
+  border-radius: 9px;
+  background: #eef3f7;
+}
+
+.admin-finalize-diagnosis h3,
+.admin-finalize-diagnosis p {
+  margin: 0;
+  color: #114b72;
+}
+
+.admin-finalize-diagnosis h3 {
+  font-size: 0.88rem;
+}
+
+.admin-finalize-diagnosis p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-finalize-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+  color: #114b72;
+  font-weight: 700;
+}
+
+.admin-finalize-field textarea,
+.admin-finalize-field input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  color: #114b72;
+  background: #ffffff;
+  font: inherit;
+}
+
+.admin-finalize-field textarea {
+  padding: 0.6rem 0.7rem;
+  resize: vertical;
+}
+
+.admin-finalize-field input[type="file"] {
+  padding: 0.45rem;
+  font-weight: 400;
+}
+
+.admin-finalize-field input[type="file"]::file-selector-button {
+  margin-right: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #dce6ef;
+  border-radius: 7px;
+  color: #114b72;
+  background: #eef3f7;
+  font: inherit;
+}
+
+.admin-finalize-file-name {
+  color: #137a6b;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-finalize-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #dce6ef;
+}
+
+@media (max-width: 520px) {
+  .admin-finalize-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-finalize-summary > div:last-child {
+    grid-column: auto;
+  }
+
+  .admin-finalize-footer {
+    flex-wrap: wrap;
+  }
+
+  .admin-finalize-footer button {
+    flex: 1 1 8rem;
+  }
+}
+
 @media (max-width: 760px) {
   .admin-clinical-workflow {
     grid-template-columns: minmax(0, 1fr);
