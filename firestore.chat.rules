@@ -41,6 +41,10 @@ service cloud.firestore {
            (casoDelProveedor() && caso().userId == request.auth.uid));
       }
 
+      function enAtencion() {
+        return tipo in ['casos', 'tramites'] && caso().estado == 'En Atención';
+      }
+
       function participante() {
         return proveedorValido() && tipo in ['canales', 'casos', 'tramites'] &&
           (director() || propietario() ||
@@ -49,7 +53,7 @@ service cloud.firestore {
 
       allow get: if participante();
       allow list: if proveedorValido() && tipo in ['canales', 'casos', 'tramites'] && director();
-      allow create: if proveedorValido() && propietario() &&
+      allow create: if proveedorValido() && propietario() && enAtencion() &&
         request.resource.data.keys().hasAll(['ciudadanoId', 'ciudadanoNombre', 'creadoEn']) &&
         request.resource.data.keys().hasOnly(['ciudadanoId', 'ciudadanoNombre', 'creadoEn']) &&
         request.resource.data.ciudadanoId == request.auth.uid &&
@@ -59,7 +63,7 @@ service cloud.firestore {
 
       match /mensajes/{mensajeId} {
         allow read: if participante();
-        allow create: if participante() &&
+        allow create: if participante() && enAtencion() &&
           existsAfter(/databases/$(database)/documents/chats_tramites/$(proveedor)/$(tipo)/$(id)) &&
           request.resource.data.keys().hasAll(['contenido', 'autorId', 'fecha']) &&
           request.resource.data.keys().hasOnly(['contenido', 'autorId', 'fecha']) &&
