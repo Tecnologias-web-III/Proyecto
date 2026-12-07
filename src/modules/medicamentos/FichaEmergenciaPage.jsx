@@ -125,35 +125,44 @@ export default function FichaEmergenciaPage() {
 
           <article className="med-tarjeta" aria-label="Tarjeta de emergencia médica">
             <div className="med-tarjeta-top">
-              <span><HeartPulse size={18} aria-hidden="true" /> EMERGENCIA MÉDICA</span>
+              <strong>EMERGENCIA MÉDICA</strong>
               <small>Costa Rica Conecta</small>
             </div>
-            <h2>{nombrePaciente}</h2>
-            <div className="med-tarjeta-sangre">
-              <small>Tipo de sangre</small>
-              <strong>{form.tipoSangre || "—"}</strong>
-            </div>
-            <div className="med-tarjeta-dato">
-              <small>Alergias a medicamentos</small>
-              <p>{form.alergias || "Sin registrar"}</p>
-            </div>
-            <div className="med-tarjeta-dato">
-              <small>Padecimientos crónicos</small>
-              <p>{form.condiciones || "Sin registrar"}</p>
-            </div>
-            <div className="med-tarjeta-dato">
-              <small>Contacto de emergencia</small>
-              <p>
-                {form.contactoNombre || "Sin registrar"}
-                {form.contactoParentesco && ` (${form.contactoParentesco})`}
-              </p>
-              {form.contactoTelefono && (
-                <p><Phone size={14} aria-hidden="true" /> {form.contactoTelefono}</p>
-              )}
+
+            <div className="med-tarjeta-cuerpo">
+              <div className="med-tarjeta-persona">
+                <div>
+                  <small>Paciente</small>
+                  <h2>{nombrePaciente}</h2>
+                </div>
+                <div className="med-sangre">
+                  <small>Sangre</small>
+                  <strong className={form.tipoSangre ? "" : "is-vacio"}>{form.tipoSangre || "?"}</strong>
+                </div>
+              </div>
+
+              <div className="med-tarjeta-dato">
+                <small>Alergias a medicamentos</small>
+                <p className={form.alergias ? "" : "med-vacio"}>{form.alergias || "Sin registrar"}</p>
+              </div>
+
+              <div className="med-tarjeta-dato">
+                <small>Padecimientos crónicos</small>
+                <p className={form.condiciones ? "" : "med-vacio"}>{form.condiciones || "Sin registrar"}</p>
+              </div>
+
+              <div className="med-tarjeta-dato">
+                <small>Contacto de emergencia</small>
+                <p className={form.contactoNombre ? "" : "med-vacio"}>
+                  {form.contactoNombre || "Sin registrar"}
+                  {form.contactoNombre && form.contactoParentesco && ` (${form.contactoParentesco})`}
+                </p>
+                {form.contactoTelefono && <p><strong>Tel: {form.contactoTelefono}</strong></p>}
+              </div>
             </div>
           </article>
         </div>
       )}
     </section>
   );
-}
+} 

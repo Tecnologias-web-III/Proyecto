@@ -13,7 +13,7 @@ import "./medicamentos.css";
 
 const dependienteVacio = {
   nombreCompleto: "",
-  cedula: "",
+  cedula: "", 
   edad: "",
   parentesco: "",
   alergiasNotas: "",

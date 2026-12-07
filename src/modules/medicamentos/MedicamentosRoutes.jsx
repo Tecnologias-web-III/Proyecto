@@ -20,4 +20,4 @@ export default function MedicamentosRoutes() {
       <Route path="*" element={<Navigate to={base} replace />} />
     </Routes>
   );
-}
+} 

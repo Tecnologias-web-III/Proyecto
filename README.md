@@ -1,5 +1,3 @@
-PORTADA GENERAL
-
 Universidad Técnica Nacional
 Sede del Pacífico
 Ingeniería en Tecnologías de la Información
