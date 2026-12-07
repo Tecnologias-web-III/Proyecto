@@ -3,7 +3,7 @@ import { ArrowLeft, Maximize2, X } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
-import { eliminarReporte, esPropietarioReporte, fechaVisible, obtenerReporte } from "./infraestructuraData";
+import { confirmarIncidencia, eliminarReporte, esPropietarioReporte, fechaVisible, obtenerReporte } from "./infraestructuraData";
 
 export default function ReporteDetailPage() {
   const { user } = useAuth();
@@ -14,6 +14,8 @@ export default function ReporteDetailPage() {
   const [eliminar, setEliminar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [imagenAmpliada, setImagenAmpliada] = useState(false);
+  const [confirmandoIncidencia, setConfirmandoIncidencia] = useState(false);
+  const [errorConfirmacion, setErrorConfirmacion] = useState("");
 
   useEffect(() => {
     obtenerReporte(reporteId).then(setReporte).catch(() => setReporte(null)).finally(() => setCargando(false));
@@ -41,6 +43,17 @@ export default function ReporteDetailPage() {
       setOcupado(false);
     }
   };
+  const vecinosConfirmaron = reporte?.vecinosConfirmaron || [];
+  const yaConfirmo = Boolean(user?.uid && vecinosConfirmaron.includes(user.uid));
+  const confirmarComoVecino = async () => {
+    if (yaConfirmo || confirmandoIncidencia) return;
+    setConfirmandoIncidencia(true); setErrorConfirmacion("");
+    try {
+      const confirmaciones = await confirmarIncidencia(reporteId, user.uid);
+      setReporte((actual) => ({ ...actual, vecinosConfirmaron: confirmaciones }));
+    } catch (error) { setErrorConfirmacion(error.message || "No se pudo confirmar la incidencia."); }
+    finally { setConfirmandoIncidencia(false); }
+  };
 
   if (cargando) return <section className="page-container"><p>Cargando reporte…</p></section>;
   if (!reporte) return <section className="page-container"><div className="placeholder-card"><h1>Reporte no encontrado</h1><Link className="infra-back-link" to="/infraestructura/reportes"><ArrowLeft size={17} /> Volver a reportes</Link></div></section>;
@@ -57,6 +70,11 @@ export default function ReporteDetailPage() {
           <p>{reporte.descripcion}</p>
           <h2>Ubicación</h2>
           <p>{reporte.latitud}, {reporte.longitud}</p>
+          <div className="infra-confirmation-box">
+            <div><strong>{vecinosConfirmaron.length}</strong><span>Vecino{vecinosConfirmaron.length === 1 ? "" : "s"} afectado{vecinosConfirmaron.length === 1 ? "" : "s"}</span></div>
+            <button type="button" className="btn-secondary" disabled={yaConfirmo || confirmandoIncidencia} onClick={confirmarComoVecino}>{yaConfirmo ? "Ya confirmaste esta incidencia" : confirmandoIncidencia ? "Guardando…" : "+1 Vecino afectado"}</button>
+          </div>
+          {errorConfirmacion && <p className="alert-error" role="alert">{errorConfirmacion}</p>}
           {esMio && <div className="infra-actions"><Link className="btn-primary" to={`/infraestructura/reportes/editar/${reporte.id}`}>Editar reporte</Link><button className="btn-danger" onClick={() => setEliminar(true)}>Eliminar reporte</button></div>}
         </div>
         {reporte.fotoURL && (
