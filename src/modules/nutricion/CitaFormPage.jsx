@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { db } from "../../config/firebaseConfig";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
@@ -61,6 +62,10 @@ export default function CitaFormPage() {
   async function enviar(event) {
     event.preventDefault();
     if (guardando || !user?.uid) return;
+    if (!db) {
+      setError("Firestore no está disponible. Intenta de nuevo.");
+      return;
+    }
     const mensaje = validarFormularioCita({ tipoConsulta, prioridad, fecha, horaDesde, horaHasta, motivo });
     if (mensaje) {
       setError(mensaje);

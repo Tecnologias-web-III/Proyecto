@@ -680,7 +680,7 @@ export function DashboardPage() {
       imagen: imagenTramites,
       categoria: "Servicios",
       titulo: "Trámites",
-      descripcion: "Consulta el avance de tus solicitudes.",
+      descripcion: "En restructuración.",
       href: "/tramites",
       accion: "Ir a Trámites",
     },
