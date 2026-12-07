@@ -673,7 +673,7 @@ export async function eliminarCitaEnRevision(citaId, uid) {
 const OBSERVACION_REVISION_AUTOMATICA =
   "Solicitud registrada en revisión automática por falta de cupos disponibles en el horario solicitado.";
 
-function especialidadCoincideConSolicitud(especialidad, tipoConsulta) {
+export function especialidadCoincideConSolicitud(especialidad, tipoConsulta) {
   const normalizada = normalizarTexto(especialidad);
   const solicitada = normalizarTexto(tipoConsulta);
   if (solicitada.includes("nutricion")) return normalizada.includes("nutricion");
@@ -768,6 +768,8 @@ export async function guardarCita(uid, payload, citaId = null) {
     doctorAsignadoNombre: "",
     doctorAsignado: "",
     doctorEspecialidad: "",
+    doctorPreferidoId: String(payload.doctorPreferidoId || "").trim(),
+    doctorPreferidoNombre: String(payload.doctorPreferidoNombre || "").trim(),
     consultorio: "",
     turnoMedicoId: "",
     asignadoAUid: "",
