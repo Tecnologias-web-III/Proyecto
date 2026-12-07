@@ -4,7 +4,6 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
 import { CATEGORIAS_REPORTE, ESTADOS_REPORTE, PRIORIDADES_REPORTE, eliminarReporte, esPropietarioReporte, fechaVisible, observarReportes } from "./infraestructuraData";
-import ReportesPdfView from "./ReportesPdfView";
 
 export default function ReportesListPage() {
   const { user } = useAuth();
@@ -23,7 +22,7 @@ export default function ReportesListPage() {
       <label>Desde<input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label><label>Hasta<input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>
     </div></section>
     {error && <div className="alert-error" role="alert">{error}</div>}{cargando && <p role="status">Cargando reportes…</p>}
-    {!cargando && !error && <div className="infra-results-bar"><p className="text-muted">{filtrados.length} reporte{filtrados.length === 1 ? "" : "s"} encontrado{filtrados.length === 1 ? "" : "s"}.</p><ReportesPdfView reportes={filtrados} filtros={[categoria, prioridad, estado].filter(Boolean).join(" · ")} /></div>}
+    {!cargando && !error && <p className="text-muted">{filtrados.length} reporte{filtrados.length === 1 ? "" : "s"} encontrado{filtrados.length === 1 ? "" : "s"}.</p>}
     {!cargando && filtrados.length > 0 && <div className="infra-cards">{visibles.map((reporte) => <article className="placeholder-card infra-card" key={reporte.id}>
       {reporte.fotoURL && <img src={reporte.fotoURL} alt="" />}<div><div className="infra-card-head"><h2><Link to={`/infraestructura/reportes/${reporte.id}`}>{reporte.titulo}</Link></h2><span className="infra-badge">{reporte.estado || "Pendiente"}</span></div>
         <p>{reporte.descripcion}</p><p className="text-muted">{reporte.categoria} · Prioridad {reporte.prioridad || reporte.severidad || "Media"} · {fechaVisible(reporte.creadoEn)}</p>

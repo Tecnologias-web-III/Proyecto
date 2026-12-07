@@ -1,21 +1,16 @@
+import { useState } from "react";
+import { FileDown } from "lucide-react";
 import PdfExportButton from "../../shared/components/PdfExportButton";
-import { fechaVisible } from "./infraestructuraData";
+import { crearReporteInfraestructura } from "./infraestructuraPdf";
 
-export default function ReportesPdfView({ reportes = [], filtros = "" }) {
-  const contenido = [
-    "Costa Rica Conecta · Reporte de infraestructura",
-    filtros ? `Filtros aplicados: ${filtros}` : "Todos los reportes filtrados",
-    `Total: ${reportes.length}`,
-    "",
-    ...reportes.map((reporte, indice) => [
-      `${indice + 1}. ${reporte.titulo || "Sin título"}`,
-      `Categoría: ${reporte.categoria || "Infraestructura"} · Prioridad: ${reporte.prioridad || reporte.severidad || "Media"} · Estado: ${reporte.estado || "Pendiente"}`,
-      `Fecha: ${fechaVisible(reporte.creadoEn)}`,
-      `Descripción: ${reporte.descripcion || "Sin descripción"}`,
-      `Coordenadas: ${reporte.latitud ?? "—"}, ${reporte.longitud ?? "—"}`,
-      `Vecinos afectados: ${(reporte.vecinosConfirmaron || []).length}`,
-      "",
-    ].join("\n")),
-  ].join("\n");
-  return <PdfExportButton title="Reporte de infraestructura" data={contenido} />;
+export default function ReportesPdfView({ reporte }) {
+  const [generando, setGenerando] = useState(false); const [error, setError] = useState("");
+  const descargar = async () => {
+    setGenerando(true); setError("");
+    try { const pdf = await crearReporteInfraestructura(reporte); pdf.save(`Reporte-${reporte.id}.pdf`); }
+    catch { setError("No se pudo descargar el reporte. Inténtalo de nuevo."); }
+    finally { setGenerando(false); }
+  };
+  if (!reporte) return null;
+  return <div className="infra-pdf-action"><PdfExportButton onExport={descargar} className="btn-secondary" disabled={generando} children={<><FileDown size={18} aria-hidden="true" />{generando ? "Generando PDF…" : "Descargar reporte PDF"}</>} />{error && <p className="alert-error" role="alert">{error}</p>}</div>;
 }
