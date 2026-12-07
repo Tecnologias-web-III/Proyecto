@@ -3,7 +3,12 @@ import { db } from "../../config/firebaseConfig";
 
 export const LIMITE_MENSAJE_CHAT = 300;
 
-export const chatEnAtencion = (caso) => caso?.estado === "En Atención";
+export function chatEnAtencion(caso, esCita = false) {
+  return caso?.estado === "En Atención" || (
+    esCita && caso?.estado === "Confirmada" &&
+    [caso.asignadoAUid, caso.doctorAsignadoId, caso.doctorId].some((id) => typeof id === "string" && id.length > 0)
+  );
+}
 
 export const proveedoresChat = {
   municipalidad: { nombre: "Municipalidad Cantonal", coleccion: "reportes_infraestructura", caso: "Reporte" },

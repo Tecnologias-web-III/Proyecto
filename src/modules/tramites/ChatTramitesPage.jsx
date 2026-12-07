@@ -10,6 +10,11 @@ import { codigoVisible } from "./comprobanteTramite";
 import { useRegistrosTramites } from "./useRegistrosTramites";
 import "./chatTramites.css";
 
+function tituloCaso(registro, proveedor) {
+  if (proveedor === "clinica" && registro.tipoConsulta) return `Cita de ${registro.tipoConsulta}`;
+  return registro.titulo || registro.motivo || registro.descripcion || codigoVisible(registro.codigo || registro.id);
+}
+
 export function ProveedoresChat() {
   return (
     <section className="chat-proveedores" aria-labelledby="chat-proveedores-titulo">
@@ -130,6 +135,14 @@ function ChatCiudadano({ proveedor, canal, uid, nombre }) {
   const caso = vinculado || (!tramiteId ? parametros.get("caso") : "") || "";
   const seleccionAnterior = !tramiteId && caso ? `caso:${caso}` : "";
   const registro = casos.datos?.find((item) => item.id === caso);
+  const casosActivos = (casos.datos ?? []).filter((item) => chatEnAtencion(item, proveedor === "clinica"));
+  const tramitesActivos = tramitesDelEnte.filter((item) => {
+    if (!chatEnAtencion(item)) return false;
+    if (!item.registroId || item.area === "Farmacia") return true;
+    if (casos.cargando || casos.error) return false;
+    const relacionado = casos.datos?.some((registro) => registro.id === item.registroId);
+    return !relacionado || (item.id === tramiteId && casosActivos.some((registro) => registro.id === item.registroId));
+  });
   const esperando = tramiteId ? tramites.cargando || Boolean(vinculado && casos.cargando) : Boolean(caso && casos.cargando);
   const errorCaso = Boolean(vinculado && casos.error);
   const disponible = tramiteId ? Boolean(tramite && !errorCaso) : !caso || Boolean(registro);
@@ -145,17 +158,29 @@ function ChatCiudadano({ proveedor, canal, uid, nombre }) {
       </header>
       <label className="chat-selector">Trámite relacionado
         <select value={tramiteId || seleccionAnterior}
-          onChange={(event) => setParametros(event.target.value ? { tramite: event.target.value } : {})}>
-          <option value="">Consulta general</option>
-          {seleccionAnterior && <option value={seleccionAnterior} disabled>
-            {registro?.titulo || registro?.motivo || registro?.descripcion || "Caso seleccionado"}
+          onChange={(event) => {
+            const valor = event.target.value;
+            setParametros(valor.startsWith("caso:") ? { caso: valor.slice(5) } : valor ? { tramite: valor } : {});
+          }}>
+          <option value="">Selecciona un caso activo</option>
+          {seleccionAnterior && !casosActivos.some((item) => item.id === caso) && <option value={seleccionAnterior} disabled>
+            {registro ? tituloCaso(registro, proveedor) : "Caso seleccionado"}
           </option>}
-          {tramiteId && !tramite && <option value={tramiteId} disabled>Trámite seleccionado</option>}
-          {tramitesDelEnte.map((item) => <option key={item.id} value={item.id}>
+          {casosActivos.map((item) => <option key={`caso/${item.id}`} value={`caso:${item.id}`}>
+            {tituloCaso(item, proveedor)}
+          </option>)}
+          {tramiteId && !tramitesActivos.some((item) => item.id === tramiteId) && (
+            <option value={tramiteId} disabled>{tramite ? tituloCaso(tramite) : "Trámite seleccionado"}</option>
+          )}
+          {tramitesActivos.map((item) => <option key={item.id} value={item.id}>
             {codigoVisible(item.codigo || item.id)}{item.descripcion ? ` · ${item.descripcion.slice(0, 80)}` : ""}
           </option>)}
         </select>
       </label>
+      {!tramites.cargando && !casos.cargando && !tramites.error && !casos.error &&
+        casosActivos.length === 0 && tramitesActivos.length === 0 && (
+          <p className="text-muted" role="status">No tienes casos activos en esta institución.</p>
+        )}
       {tramites.cargando && !tramiteId && <p role="status">Cargando tus trámites…</p>}
       {tramites.error && !tramiteId && <p role="alert">No se pudieron cargar tus trámites.</p>}
       {tramite?.descripcion && <p>{tramite.descripcion}</p>}
@@ -165,7 +190,8 @@ function ChatCiudadano({ proveedor, canal, uid, nombre }) {
       {esperando || !disponible
         ? <p role="status">{esperando ? "Cargando caso…" : tramites.error || errorCaso ? "No se pudo consultar este caso." : "Este caso no está disponible para tu cuenta."}</p>
         : <Chat key={referencia.path} referencia={referencia} proveedor={canal.nombre} uid={uid} nombre={nombre}
-          habilitado={chatEnAtencion(registro || tramite) && (!tramite || chatEnAtencion(tramite))} />}
+          habilitado={chatEnAtencion(registro || tramite, Boolean(registro && proveedor === "clinica")) &&
+            (!tramite || chatEnAtencion(tramite))} />}
     </section>
   );
 }
@@ -258,5 +284,5 @@ function ChatAdministrativo({ proveedor, tipo, id, uid }) {
   if (!conversacion.datos) return <p role="status">El ciudadano todavía no ha enviado mensajes sobre este caso.</p>;
   return <Chat referencia={referencia} uid={uid} nombre={conversacion.datos.ciudadanoNombre}
     proveedor={proveedoresChat[proveedor].nombre} ciudadanoId={conversacion.datos.ciudadanoId}
-    habilitado={chatEnAtencion(caso.datos)} />;
+    habilitado={chatEnAtencion(caso.datos, tipo === "casos" && proveedor === "clinica")} />;
 }
