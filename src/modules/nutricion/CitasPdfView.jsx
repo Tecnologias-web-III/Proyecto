@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, FileDown } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav from "./NutricionNav";
 import {
@@ -127,25 +126,25 @@ export default function CitasPdfView() {
   }
 
   return (
-    <section className="page-container nutricion-page">
+    <section className="page-container nutricion-page nutricion-salud-page">
       <header className="nutricion-header">
         <div>
-          <h1>Ficha de Historial y Evolución de IMC</h1>
-          <p>Visualiza tu reporte nutricional en pantalla y expórtalo a PDF con un clic.</p>
+          <h1>Reporte en PDF</h1>
+          <p>Revisa tu historial en pantalla y descárgalo en PDF cuando lo necesites.</p>
         </div>
         <div className="nutricion-actions">
           <button type="button" className="btn-primary" disabled={cargando || rangoInvalido || generando} onClick={descargar}>
-            <FileDown size={17} aria-hidden="true" /> {generando ? "Generando…" : "Descargar PDF"}
+            {generando ? "Generando…" : "Descargar PDF"}
           </button>
           <button type="button" className="btn-secondary" disabled={cargando || rangoInvalido || generando} onClick={abrirEnPestana}>
-            <ExternalLink size={16} aria-hidden="true" /> Ver PDF
+            Ver PDF
           </button>
         </div>
       </header>
       <NutricionNav />
 
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
-        <h2>Filtros del reporte</h2>
+        <h2>Filtrar reporte</h2>
         <div className="nutricion-grid">
           <label className="nutricion-field">Estado
             <select value={estado} onChange={(e) => setEstado(e.target.value)}>

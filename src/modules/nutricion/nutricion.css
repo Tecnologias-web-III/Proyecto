@@ -277,6 +277,7 @@
 }
 
 .nutricion-cita-stepper {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: flex-start;
@@ -284,13 +285,22 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.nutricion-cita-stepper::before {
+  content: "";
+  position: absolute;
+  top: 0.85rem;
+  left: calc(100% / 6);
+  right: calc(100% / 6);
+  z-index: 0;
+  height: 2px;
   background: linear-gradient(90deg, #137a6b 0%, #137a6b var(--step-progress), #cbd5e1 var(--step-progress), #cbd5e1 100%);
-  background-repeat: no-repeat;
-  background-position: center 0.85rem;
-  background-size: calc(100% - 3rem) 2px;
 }
 
 .nutricion-cita-step {
+  position: relative;
+  z-index: 1;
   display: grid;
   justify-items: center;
   gap: 0.35rem;
@@ -466,10 +476,6 @@
   justify-content: start;
 }
 
-.nutricion-finalized-history p {
-  margin: 0.3rem 0 0;
-}
-
 @media (max-width: 640px) {
   .nutricion-table-wrap {
     overflow: visible;
@@ -612,16 +618,29 @@
 }
 
 .nutricion-page .nutricion-cita-proposed-time {
-  padding: 0.5rem;
-  border: 1px solid #137a6b;
-  border-radius: 8px;
-  background: #eef3f7;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-left: 3px solid var(--secondary);
+  border-radius: 6px;
+  background: var(--secondary-soft);
 }
 
-.nutricion-page .nutricion-finalized-history {
-  max-height: 150px;
+.nutricion-finalized-history summary {
+  color: var(--primary-dark);
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.nutricion-finalized-history-list {
+  margin-top: 0.45rem;
+  max-height: 140px;
   overflow-y: auto;
   overflow-wrap: anywhere;
+}
+
+.nutricion-finalized-history-list p {
+  margin: 0.3rem 0 0;
 }
 
 .nutricion-page .nutricion-cita-card > .nutricion-actions {
@@ -642,4 +661,172 @@
   background: #eef3f7;
   font-size: 0.82rem;
   overflow-wrap: anywhere;
+}
+
+.page-container.nutricion-salud-page {
+  width: min(100%, 920px);
+  gap: 1rem;
+  padding: 1.5rem 1.25rem 2.5rem;
+}
+
+.nutricion-salud-page .nutricion-header {
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.nutricion-salud-page .nutricion-header h1 {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  line-height: 1.2;
+}
+
+.nutricion-salud-page .nutricion-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.nutricion-salud-page .nutricion-header .btn-primary,
+.nutricion-salud-page .nutricion-header .btn-secondary {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0.55rem 1.05rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.nutricion-salud-page .nutricion-header .nutricion-btn-sm {
+  margin-bottom: 0.5rem;
+}
+
+.nutricion-salud-page .nutricion-subnav {
+  gap: 0.3rem;
+  padding: 0.38rem;
+  border-radius: 12px;
+}
+
+.nutricion-salud-page .nutricion-subnav-link {
+  min-height: 34px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.nutricion-salud-page .nutricion-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 0.75rem;
+}
+
+.nutricion-salud-page .nutricion-kpi {
+  padding: 0.85rem 1rem;
+  gap: 0.15rem;
+}
+
+.nutricion-salud-page .nutricion-kpi span {
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+}
+
+.nutricion-salud-page .nutricion-kpi strong {
+  font-size: 1.45rem;
+  line-height: 1.15;
+}
+
+.nutricion-salud-page .nutricion-kpi small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.nutricion-salud-page .nutricion-panel {
+  border-top: 0;
+  padding: 1.15rem 1.25rem;
+  gap: 0.85rem;
+}
+
+.nutricion-salud-page .nutricion-card-head h2 {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.nutricion-salud-page .data-table {
+  margin-top: 0;
+}
+
+.nutricion-salud-page .data-table th,
+.nutricion-salud-page .data-table td {
+  padding: 0.55rem 0.7rem;
+  font-size: 0.86rem;
+}
+
+.nutricion-filters-bar {
+  display: grid;
+  grid-template-columns: minmax(175px, 230px) minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.nutricion-salud-page .nutricion-citas-grid,
+.nutricion-salud-page .nutricion-citas-grid-finalizadas {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 0.9rem;
+}
+
+.nutricion-salud-page .nutricion-cita-card {
+  padding: 1rem 1.1rem;
+  gap: 0.75rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(17, 75, 114, 0.04);
+}
+
+.nutricion-salud-page .nutricion-cita-top {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nutricion-salud-page .nutricion-cita-top h3 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.nutricion-cita-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.nutricion-salud-page .nutricion-priority {
+  padding: 0.22rem 0.65rem;
+  font-size: 0.76rem;
+}
+
+.nutricion-salud-page .nutricion-citas-grid.is-single .nutricion-cita-data {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+
+.nutricion-map-box {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.nutricion-salud-page .nutricion-cita-card > .nutricion-actions {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .nutricion-filters-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nutricion-salud-page .nutricion-citas-grid.is-single .nutricion-cita-data {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .nutricion-salud-page .nutricion-cita-data,
+  .nutricion-salud-page .nutricion-citas-grid.is-single .nutricion-cita-data {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

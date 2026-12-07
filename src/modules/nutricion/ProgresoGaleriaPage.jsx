@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
@@ -104,21 +103,21 @@ export default function ProgresoGaleriaPage() {
   const puntosImc = mediciones.filter((m) => numeroValido(m.imc) !== null);
 
   return (
-    <section className="page-container nutricion-page">
+    <section className="page-container nutricion-page nutricion-salud-page">
       <header className="nutricion-header">
         <div>
-          <h1>Galería de Progreso y Evolución</h1>
-          <p>Consulta tus fotografías y el historial de peso e IMC registrado por el Centro de Salud.</p>
+          <h1>Galería y evolución</h1>
+          <p>Revisa tus fotos de avance y cómo han cambiado tu peso y tu IMC.</p>
         </div>
         <Link to={`${basePath}/nueva`} className="btn-primary">
-          <CalendarPlus size={18} aria-hidden="true" /> Solicitar cita
+          Agendar cita
         </Link>
       </header>
       <NutricionNav />
 
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
         <div className="nutricion-card-head">
-          <h2>Filtros de seguimiento</h2>
+          <h2>Filtrar por fecha</h2>
           {(desde || hasta || tipoFoto) && (
             <button type="button" className="nutricion-btn-sm" onClick={() => { setDesde(""); setHasta(""); setTipoFoto(""); }}>
               Limpiar filtros
@@ -145,7 +144,7 @@ export default function ProgresoGaleriaPage() {
         <>
           <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
             <div className="nutricion-card-head">
-              <h2>Consulta de evolución: Peso e IMC</h2>
+              <h2>Evolución de peso e IMC</h2>
               <span className="text-muted">{mediciones.length} {mediciones.length === 1 ? "registro" : "registros"}</span>
             </div>
 
@@ -200,8 +199,8 @@ export default function ProgresoGaleriaPage() {
 
           <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
             <div className="nutricion-card-head">
-              <h2>Galería comparativa de progreso</h2>
-              <span className="text-muted">{fotos.length} {fotos.length === 1 ? "fotografía" : "fotografías"}</span>
+              <h2>Comparación de fotos</h2>
+              <span className="text-muted">{fotos.length} {fotos.length === 1 ? "foto" : "fotos"}</span>
             </div>
 
             {fotoReciente && (
@@ -219,7 +218,7 @@ export default function ProgresoGaleriaPage() {
             )}
 
             {fotos.length === 0 ? (
-              <div className="nutricion-empty">Aún no hay fotografías de platillos o progreso físico en este rango.</div>
+              <div className="nutricion-empty">Todavía no hay fotos en estas fechas.</div>
             ) : (
               <div className="nutricion-citas-grid">
                 {fotos.map((c) => (

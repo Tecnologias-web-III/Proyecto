@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, BellRing, CheckCheck } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav from "./NutricionNav";
 import { useNotificacionesPortal } from "./useNotificacionesPortal";
@@ -25,15 +24,15 @@ export default function NotificacionesCenter() {
   const filtradas = alertas.filter((a) => filtro === "Todas" || a.tipo === filtro);
 
   return (
-    <section className="page-container nutricion-page">
+    <section className="page-container nutricion-page nutricion-salud-page">
       <header className="nutricion-header">
         <div>
-          <h1>Centro de Notificaciones Web</h1>
-          <p>Configura permisos del navegador (Firebase Cloud Messaging) y consulta tus recordatorios de citas, medicamentos y avisos.</p>
+          <h1>Notificaciones</h1>
+          <p>Activa los avisos en este navegador y revisa tus recordatorios de citas y medicamentos.</p>
         </div>
         {noLeidas > 0 && (
           <button type="button" className="btn-secondary" onClick={marcarTodasLeidas}>
-            <CheckCheck size={16} aria-hidden="true" /> Marcar todas como leídas ({noLeidas})
+            Marcar todas como leídas ({noLeidas})
           </button>
         )}
       </header>
@@ -41,7 +40,7 @@ export default function NotificacionesCenter() {
 
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
         <div className="nutricion-card-head">
-          <h2><BellRing size={18} aria-hidden="true" /> Permisos y Firebase Messaging</h2>
+          <h2>Avisos en este navegador</h2>
           <span className={`nutricion-badge ${clasePermiso}`}>Estado: {textoPermiso}</span>
         </div>
         <p className="text-muted">
@@ -51,7 +50,7 @@ export default function NotificacionesCenter() {
         {estadoFcm && <div className="alert-success" role="status">{estadoFcm}</div>}
         <div className="nutricion-actions">
           <button type="button" className="btn-primary" onClick={activarNotificaciones}>
-            <Bell size={16} aria-hidden="true" /> {permiso === "granted" ? "Actualizar suscripción FCM" : "Activar notificaciones"}
+            {permiso === "granted" ? "Actualizar suscripción FCM" : "Activar notificaciones"}
           </button>
           {permiso === "granted" && (
             <button type="button" className="btn-secondary" onClick={probarNotificacion}>
@@ -63,7 +62,7 @@ export default function NotificacionesCenter() {
 
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
         <div className="nutricion-card-head">
-          <h2>Alertas y recordatorios ({filtradas.length})</h2>
+          <h2>Tus avisos ({filtradas.length})</h2>
           <div className="nutricion-actions">
             {["Todas", "Cita", "Medicamento", "Aviso"].map((cat) => (
               <button key={cat} type="button" className={`nutricion-btn-sm${filtro === cat ? " is-active-filter" : ""}`}

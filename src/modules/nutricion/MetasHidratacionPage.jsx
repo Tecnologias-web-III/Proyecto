@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Droplets, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav from "./NutricionNav";
 import {
@@ -128,11 +127,11 @@ export default function MetasHidratacionPage() {
   };
 
   return (
-    <section className="page-container nutricion-page">
+    <section className="page-container nutricion-page nutricion-salud-page">
       <header className="nutricion-header">
         <div>
-          <h1>Calculadora de Hidratación y Metas</h1>
-          <p>Calcula tu meta diaria de agua según tu peso (peso × 0.035 L), registra tus vasos y da seguimiento semanal a tus hábitos.</p>
+          <h1>Hidratación y metas</h1>
+          <p>Calcula cuánta agua tomar al día según tu peso (peso × 0.035 L) y lleva el control de tus hábitos.</p>
         </div>
         <label className="nutricion-field" style={{ minWidth: "180px" }}>
           Fecha de control {hoy ? "(Hoy)" : ""}
@@ -146,7 +145,7 @@ export default function MetasHidratacionPage() {
 
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
         <div className="nutricion-card-head">
-          <h2><Droplets size={18} aria-hidden="true" /> Hidratación diaria</h2>
+          <h2>Hidratación diaria</h2>
           <span className={`nutricion-badge ${avancePorcentaje >= 100 ? "is-completed" : "is-pending"}`}>
             {avancePorcentaje}% completado
           </span>
@@ -167,13 +166,13 @@ export default function MetasHidratacionPage() {
           <p><strong>{vasos}</strong> de <strong>{metaCalc ? vasosMeta : "—"}</strong> vasos consumidos · <strong>{litrosConsumidos} L</strong>{metaCalc ? ` / ${metaCalc.litrosMeta} L` : ""}</p>
           <div className="nutricion-actions">
             <button type="button" className="nutricion-btn-sm" disabled={guardando || !metaCalc || vasos <= 0} onClick={() => cambiarVasos(-1)}>
-              <Minus size={14} aria-hidden="true" /> -1 vaso
+              -1 vaso
             </button>
             <button type="button" className="btn-primary" disabled={guardando || !metaCalc} onClick={() => cambiarVasos(1)}>
-              <Plus size={14} aria-hidden="true" /> +1 vaso (250 ml)
+              +1 vaso (250 ml)
             </button>
             <button type="button" className="nutricion-btn-sm" disabled={guardando || vasos === 0} onClick={() => cambiarVasos(null)}>
-              <RotateCcw size={14} aria-hidden="true" /> Reiniciar
+              Reiniciar
             </button>
           </div>
         </div>
@@ -181,7 +180,7 @@ export default function MetasHidratacionPage() {
 
       <section className="placeholder-card nutricion-section" style={{ borderTop: 0, paddingTop: "1.35rem" }}>
         <div className="nutricion-card-head">
-          <h2>Checklist semanal de hábitos saludables</h2>
+          <h2>Hábitos de la semana</h2>
           <span className="nutricion-badge is-progress">{checksHechos}/{totalChecks} cumplidos ({porcentajeHabitos}%)</span>
         </div>
 
@@ -206,7 +205,7 @@ export default function MetasHidratacionPage() {
                   ))}
                   <button type="button" className="nutricion-btn-sm is-danger" aria-label={`Eliminar hábito ${h.texto}`}
                     disabled={guardando} onClick={() => eliminarHabito(h.id)}>
-                    <Trash2 size={14} aria-hidden="true" />
+                    Eliminar
                   </button>
                 </div>
               </div>
