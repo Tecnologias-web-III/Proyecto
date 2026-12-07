@@ -24,9 +24,6 @@ export default function TramitesListPage() {
       <header className="page-header">
         <h1>Trámites comunitarios</h1>
         <p>Consulta tus solicitudes por área y estado.</p>
-        <div className="tramites-acciones">
-          <Link className="btn-primary" to="/tramites/nuevo">Registrar trámite</Link>
-        </div>
       </header>
 
       <section className="placeholder-card tramites-bloque" aria-labelledby="tramites-reporte">
@@ -87,7 +84,12 @@ export default function TramitesListPage() {
                     <td>{tramite.descripcion}</td>
                     <td>{tramite.area}</td>
                     <td>{tramite.prioridad}</td>
-                    <td>{tramite.estado}</td>
+                    <td>
+                      {tramite.estado}
+                      {!tramite.asignadoAUid?.trim() && !tramite.asignadoACorreo?.trim() && (
+                        <div className="text-muted"><small>En espera de asignación</small></div>
+                      )}
+                    </td>
                     <td><Link to={`/tramites/${tramite.id}`}>Ver detalle</Link></td>
                   </tr>
                 ))}
