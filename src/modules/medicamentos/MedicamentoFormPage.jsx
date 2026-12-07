@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { subirImagen } from "../../shared/utils/storageHelper";
 import MedicamentosNav, { useMedBasePath } from "./MedicamentosNav";
@@ -174,15 +174,14 @@ export default function MedicamentoFormPage() {
   const mostrarAvisoStock = form.cantidadDisponible !== "" && cantidadNum < STOCK_MINIMO;
 
   return (
-    <section className="page-container nutricion-page">
+      <section className="page-container nutricion-page">
+      <Link to={base} className="btn-secondary med-volver">← Volver al botiquín</Link>
+
       <header className="nutricion-header">
         <div>
           <h1>{medId ? "Editar medicamento" : "Agregar medicamento"}</h1>
           <p>Registra los datos del medicamento y su foto para tenerlo identificado.</p>
         </div>
-        <Link to={base} className="btn-secondary">
-          <ArrowLeft size={16} aria-hidden="true" /> Volver
-        </Link>
       </header>
       <MedicamentosNav />
 
