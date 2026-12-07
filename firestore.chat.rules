@@ -41,8 +41,17 @@ service cloud.firestore {
            (casoDelProveedor() && caso().userId == request.auth.uid));
       }
 
+      function tieneId(valor) {
+        return valor is string && valor.size() > 0;
+      }
+
       function enAtencion() {
-        return tipo in ['casos', 'tramites'] && caso().estado == 'En Atención';
+        let registro = caso();
+        return tipo in ['casos', 'tramites'] &&
+          (registro.estado == 'En Atención' ||
+           (proveedor == 'clinica' && tipo == 'casos' && registro.estado == 'Confirmada' &&
+            (tieneId(registro.get('asignadoAUid', '')) || tieneId(registro.get('doctorAsignadoId', '')) ||
+             tieneId(registro.get('doctorId', '')))));
       }
 
       function participante() {
