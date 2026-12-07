@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import NutricionNav, { useNutricionBasePath } from "./NutricionNav";
 import {
-  especialidadCoincideConSolicitud, fechaHoyCR, guardarCita, observarEspecialistas,
-  obtenerCitaPorId, validarFormularioCita,
+  fechaHoyCR, guardarCita, obtenerCitaPorId, validarFormularioCita,
 } from "./nutricionData";
 import "./nutricion.css";
 
@@ -26,8 +25,6 @@ export default function CitaFormPage() {
     location.state?.tipoConsulta === "Medicina General" ? "Medicina General" : "Nutrición Clínica",
   );
   const [prioridad, setPrioridad] = useState("Normal");
-  const [doctorPreferidoId, setDoctorPreferidoId] = useState("");
-  const [especialistas, setEspecialistas] = useState([]);
   const [fecha, setFecha] = useState(fechaHoyCR());
   const [horaDesde, setHoraDesde] = useState("");
   const [horaHasta, setHoraHasta] = useState("");
@@ -35,20 +32,6 @@ export default function CitaFormPage() {
   const [cargandoCita, setCargandoCita] = useState(esEdicion);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => observarEspecialistas(setEspecialistas, () => setEspecialistas([])), []);
-
-  const especialistasDisponibles = useMemo(
-    () => especialistas.filter((esp) =>
-      esp.activo !== false && especialidadCoincideConSolicitud(esp.especialidad, tipoConsulta)),
-    [especialistas, tipoConsulta],
-  );
-
-  useEffect(() => {
-    if (!doctorPreferidoId || !especialistas.length) return;
-    const sigueDisponible = especialistasDisponibles.some((esp) => esp.id === doctorPreferidoId);
-    if (!sigueDisponible) setDoctorPreferidoId("");
-  }, [doctorPreferidoId, especialistas.length, especialistasDisponibles]);
 
   useEffect(() => {
     if (!esEdicion || !user?.uid) return undefined;
@@ -60,7 +43,6 @@ export default function CitaFormPage() {
       } else {
         setTipoConsulta(cita.tipoConsulta === "Nutrición" ? "Nutrición Clínica" : cita.tipoConsulta || "Nutrición Clínica");
         setPrioridad(["Normal", "Media", "Alta"].includes(cita.prioridad) ? cita.prioridad : "Normal");
-        setDoctorPreferidoId(cita.doctorPreferidoId || "");
         setFecha(cita.fecha || cita.fechaCita || fechaHoyCR());
         setHoraDesde(cita.horaDesde || "");
         setHoraHasta(cita.horaHasta || "");
@@ -87,14 +69,13 @@ export default function CitaFormPage() {
     setGuardando(true);
     setError("");
     try {
-      const doctorPreferido = especialistasDisponibles.find((esp) => esp.id === doctorPreferidoId) || null;
       const resultado = await guardarCita(user.uid, {
         nombrePaciente: userData?.nombre || user?.displayName || user?.email || "Paciente",
         correoPaciente: userData?.correo || user?.email || "",
         tipoConsulta,
         prioridad,
-        doctorPreferidoId: doctorPreferido?.id || "",
-        doctorPreferidoNombre: doctorPreferido?.nombre || "",
+        doctorId: "",
+        doctorNombre: "",
         fecha,
         horaDesde,
         horaHasta,
@@ -129,21 +110,11 @@ export default function CitaFormPage() {
         <form className="placeholder-card nutricion-form" onSubmit={enviar}>
           {error && <div className="alert-error" role="alert">{error}</div>}
           <fieldset disabled={guardando}>
-            <div className="nutricion-grid">
+            <div className="nutricion-grid-2">
               <label className="nutricion-field">Tipo de consulta
                 <select required value={tipoConsulta} onChange={(event) => setTipoConsulta(event.target.value)}>
                   <option>Nutrición Clínica</option>
                   <option>Medicina General</option>
-                </select>
-              </label>
-              <label className="nutricion-field">Especialista (opcional)
-                <select value={doctorPreferidoId} onChange={(event) => setDoctorPreferidoId(event.target.value)}>
-                  <option value="">Cualquiera disponible</option>
-                  {especialistasDisponibles.map((esp) => (
-                    <option key={esp.id} value={esp.id}>
-                      {esp.nombre}{esp.codigoProfesional ? ` (${esp.codigoProfesional})` : ""}
-                    </option>
-                  ))}
                 </select>
               </label>
               <label className="nutricion-field">Prioridad
