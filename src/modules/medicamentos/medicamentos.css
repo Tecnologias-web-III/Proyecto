@@ -179,36 +179,6 @@
 }
 
 
-.med-farmacias-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.25rem;
-  align-items: start;
-}
-
-.med-lista-farmacias {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.med-farmacia {
-  border: 1px solid var(--border, #d8e2ea);
-  border-radius: 10px;
-  padding: 0.85rem;
-  display: grid;
-  gap: 0.25rem;
-}
-
-.med-farmacia h3,
-.med-farmacia p {
-  margin: 0;
-}
-
-.med-farmacia.is-selected {
-  border-color: var(--primary, #0b3552);
-  background: var(--primary-soft);
-}
-
 .med-contexto {
   display: grid;
   gap: 1rem;
