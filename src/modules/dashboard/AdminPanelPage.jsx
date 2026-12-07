@@ -1170,8 +1170,8 @@ async function guardarGestionCita({
       const agendaConsulta = query(collection(db, "agenda_medica"), where("fecha", "==", fechaDeAtencion));
       const [agendaSnapshot, agendaFechaSnapshot, ...citasSnapshots] = await Promise.all([
         transaction.get(agendaRef),
-        transaction.get(agendaConsulta),
-        ...consultasCitas.map((consulta) => transaction.get(consulta)),
+        getDocs(agendaConsulta),
+        ...consultasCitas.map((consulta) => getDocs(consulta)),
       ]);
       if (!agendaSnapshot.exists()) {
         throw new Error("El doctor no tiene un turno habilitado para esa fecha y hora.");

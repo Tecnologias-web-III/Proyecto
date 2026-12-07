@@ -241,7 +241,7 @@ export function validarFormularioCita(form) {
 }
 
 export function observarCitas(uid, recibir, fallar) {
-  if (!uid) return () => {};
+  if (!db || !uid) return () => {};
   const unsubscribe = onSnapshot(
     query(collection(db, COLECCION_CITAS), where("userId", "==", uid)),
     (snap) => recibir(
@@ -269,16 +269,19 @@ function observarExpiraciones(fallar) {
   return () => clearInterval(intervalo);
 }
 
-export const observarEspecialistas = (recibir, fallar) =>
-  onSnapshot(
+export const observarEspecialistas = (recibir, fallar) => {
+  if (!db) return () => {};
+  return onSnapshot(
     collection(db, COLECCION_ESPECIALISTAS),
     (s) => recibir(s.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"))),
     fallar,
   );
+};
 
 export const observarHorariosSalud = (recibir, fallar) =>
   (() => {
+    if (!db) return () => {};
     const unsubscribeHorarios = onSnapshot(
       collection(db, COLECCION_HORARIOS),
       (snapshot) => {
@@ -302,7 +305,7 @@ export const observarHorariosSalud = (recibir, fallar) =>
   })();
 
 export const observarAntropometria = (uid, recibir, fallar) => {
-  if (!uid) return () => {};
+  if (!db || !uid) return () => {};
   return onSnapshot(
     query(collection(db, COLECCION_ANTROPOMETRIA), where("userId", "==", uid)),
     (snapshot) => recibir(
@@ -439,7 +442,7 @@ export async function guardarHorariosSalud(horarios, uid) {
       const especialistaRef = doc(db, COLECCION_ESPECIALISTAS, horario.doctorId);
       const [snapshot, citas, especialistaSnapshot] = await Promise.all([
         transaction.get(referencia),
-        transaction.get(query(
+        getDocs(query(
           collection(db, COLECCION_CITAS),
           where("fechaCita", "==", horario.fecha),
         )),
@@ -485,8 +488,8 @@ export async function guardarHorariosSalud(horarios, uid) {
   }
 }
 
-async function obtenerReservasActivas(transaction, horario, horarioId) {
-  const citas = await transaction.get(query(
+async function obtenerReservasActivas(horario, horarioId) {
+  const citas = await getDocs(query(
     collection(db, COLECCION_CITAS),
     where("fechaCita", "==", horario.fecha),
   ));
@@ -516,7 +519,7 @@ export async function actualizarCuposHorario(horarioId, cuposTotales) {
       throw new Error("La franja ya no está publicada.");
     }
     const horario = snapshot.data();
-    const reservas = await obtenerReservasActivas(transaction, horario, horarioId);
+    const reservas = await obtenerReservasActivas(horario, horarioId);
     if (reservas > capacidad) {
       throw new Error(`No se puede reducir la capacidad: hay ${reservas} citas reservadas.`);
     }
@@ -537,7 +540,7 @@ export async function eliminarHorarioSalud(horarioId) {
       throw new Error("La franja ya no está publicada.");
     }
     const horario = snapshot.data();
-    const reservas = await obtenerReservasActivas(transaction, horario, horarioId);
+    const reservas = await obtenerReservasActivas(horario, horarioId);
     if (reservas > 0) {
       throw new Error(`No se puede eliminar la franja: hay ${reservas} citas reservadas.`);
     }
@@ -552,11 +555,13 @@ export async function eliminarHorarioSalud(horarioId) {
 }
 
 export async function obtenerCitaPorId(citaId) {
+  if (!db || !citaId) return null;
   const snap = await getDoc(doc(db, COLECCION_CITAS, citaId));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
 export async function aceptarHorarioPropuesto(citaId, uid) {
+  if (!db) throw new Error("Firestore no está disponible.");
   if (!citaId || !uid) throw new Error("No se pudo identificar la cita o al ciudadano.");
   const citaRef = doc(db, COLECCION_CITAS, citaId);
   return runTransaction(db, async (transaction) => {
@@ -589,7 +594,7 @@ export async function aceptarHorarioPropuesto(citaId, uid) {
     const consultasCitas = ["fechaConfirmada", "fechaAsignada", "fechaCita", "fecha"].map((campo) =>
       query(collection(db, COLECCION_CITAS), where(campo, "==", fechaConfirmada)),
     );
-    const snapshotsCitas = await Promise.all(consultasCitas.map((consulta) => transaction.get(consulta)));
+    const snapshotsCitas = await Promise.all(consultasCitas.map((consulta) => getDocs(consulta)));
     const citasPorId = new Map();
     snapshotsCitas.forEach((citasSnapshot) => citasSnapshot.docs.forEach((citaSnapshot) => {
       citasPorId.set(citaSnapshot.id, { id: citaSnapshot.id, ...citaSnapshot.data() });
@@ -686,15 +691,14 @@ function horaDentroDelRango(hora, desde, hasta) {
 }
 
 async function hayCupoMedicoDisponible({
-  fecha, horaDesde, horaHasta, tipoConsulta, excluirCitaId = "", transaction,
+  fecha, horaDesde, horaHasta, tipoConsulta, excluirCitaId = "",
 }) {
+  if (!db) return false;
   const consultaTurnos = query(
     collection(db, COLECCION_AGENDA_MEDICA),
     where("fecha", "==", fecha),
   );
-  const turnosSnapshot = transaction
-    ? await transaction.get(consultaTurnos)
-    : await getDocs(consultaTurnos);
+  const turnosSnapshot = await getDocs(consultaTurnos);
   const turnos = turnosSnapshot.docs
     .map((registro) => ({ id: registro.id, ...registro.data() }))
     .filter((turno) => turno.activo !== false
@@ -707,9 +711,7 @@ async function hayCupoMedicoDisponible({
   const consultasCitas = ["fechaConfirmada", "fechaAsignada", "fechaCita", "fecha"].map((campo) =>
     query(collection(db, COLECCION_CITAS), where(campo, "==", fecha)),
   );
-  const snapshotsCitas = await Promise.all(consultasCitas.map((consulta) =>
-    transaction ? transaction.get(consulta) : getDocs(consulta),
-  ));
+  const snapshotsCitas = await Promise.all(consultasCitas.map((consulta) => getDocs(consulta)));
   const citasPorId = new Map();
   snapshotsCitas.forEach((snapshot) => snapshot.docs.forEach((registro) => {
     citasPorId.set(registro.id, { id: registro.id, ...registro.data() });
@@ -734,6 +736,7 @@ async function hayCupoMedicoDisponible({
 }
 
 export async function guardarCita(uid, payload, citaId = null) {
+  if (!db) throw new Error("Firestore no está disponible.");
   const nombre = String(payload.nombrePaciente || "").trim();
   const motivo = String(payload.motivo || "").trim();
   const validacion = validarFormularioCita(payload);
@@ -744,6 +747,14 @@ export async function guardarCita(uid, payload, citaId = null) {
   const tipoConsulta = payload.tipoConsulta;
   const horaDesde = String(payload.horaDesde || "");
   const horaHasta = String(payload.horaHasta || "");
+  const doctorId = String(payload.doctorId || "").trim();
+  let doctorNombre = "";
+  if (doctorId && doctorId.trim() !== "") {
+    const especialistaSnap = await getDoc(doc(db, COLECCION_ESPECIALISTAS, doctorId));
+    doctorNombre = especialistaSnap.exists()
+      ? String(especialistaSnap.data().nombre || payload.doctorNombre || "").trim()
+      : String(payload.doctorNombre || "").trim();
+  }
   const datos = {
     usuarioId: uid,
     usuarioNombre: nombre,
@@ -764,8 +775,8 @@ export async function guardarCita(uid, payload, citaId = null) {
     fechaAsignada: "",
     motivo,
     descripcion: motivo,
-    doctorId: "",
-    doctorNombre: "",
+    doctorId,
+    doctorNombre,
     doctorAsignadoId: "",
     doctorAsignadoNombre: "",
     doctorAsignado: "",
@@ -781,50 +792,49 @@ export async function guardarCita(uid, payload, citaId = null) {
     actualizadoEn: serverTimestamp(),
   };
 
-  const referencia = citaId
-    ? doc(db, COLECCION_CITAS, citaId)
-    : doc(collection(db, COLECCION_CITAS));
-  const estadoGuardado = await runTransaction(db, async (transaction) => {
-    let actual = null;
-    if (citaId) {
-      const snapshot = await transaction.get(referencia);
-      actual = snapshot.exists() ? snapshot.data() : null;
-      if (!actual || (actual.usuarioId || actual.userId) !== uid || actual.estado !== "Pendiente") {
-        throw new Error("Solo puedes actualizar una solicitud pendiente de tu perfil.");
-      }
+  const estado = "Pendiente";
+  if (citaId) {
+    const idCita = String(citaId).trim();
+    if (!idCita) throw new Error("No se pudo identificar la solicitud de cita.");
+    const referencia = doc(db, COLECCION_CITAS, idCita);
+    const snapshot = await getDoc(referencia);
+    const actual = snapshot.exists() ? snapshot.data() : null;
+    if (!actual || (actual.usuarioId || actual.userId) !== uid || actual.estado !== "Pendiente") {
+      throw new Error("Solo puedes actualizar una solicitud pendiente de tu perfil.");
     }
-
-    const disponible = await hayCupoMedicoDisponible({
-      fecha,
-      horaDesde,
-      horaHasta,
-      tipoConsulta,
-      excluirCitaId: citaId || "",
-      transaction,
-    });
-    const estado = disponible ? "Pendiente" : "En Revisión";
     const entradaHistorial = {
       estado,
-      observacion: disponible
-        ? "Solicitud enviada por el ciudadano."
-        : OBSERVACION_REVISION_AUTOMATICA,
+      observacion: "Solicitud actualizada por el ciudadano.",
       fecha: new Date().toISOString(),
       responsableUid: uid,
       responsableNombre: nombre,
       responsableCorreo: String(payload.correoPaciente || "").trim(),
       responsableCargo: "Ciudadano",
     };
-    const registro = {
+    await updateDoc(referencia, {
       ...datos,
       estado,
-      historial: [...historialComoLista(actual?.historial), entradaHistorial],
-      ...(!citaId ? { creadoEn: serverTimestamp() } : {}),
-    };
-    if (citaId) transaction.update(referencia, registro);
-    else transaction.set(referencia, registro);
-    return estado;
+      historial: [...historialComoLista(actual.historial), entradaHistorial],
+    });
+    return { id: referencia.id, estado };
+  }
+
+  const entradaHistorial = {
+    estado,
+    observacion: "Solicitud enviada por el ciudadano.",
+    fecha: new Date().toISOString(),
+    responsableUid: uid,
+    responsableNombre: nombre,
+    responsableCorreo: String(payload.correoPaciente || "").trim(),
+    responsableCargo: "Ciudadano",
+  };
+  const referencia = await addDoc(collection(db, COLECCION_CITAS), {
+    ...datos,
+    estado,
+    historial: [entradaHistorial],
+    creadoEn: serverTimestamp(),
   });
-  return { id: referencia.id, estado: estadoGuardado };
+  return { id: referencia.id, estado };
 }
 
 export async function cancelarCita(citaId, motivoCancelacion = "", uid) {
@@ -915,7 +925,6 @@ export async function reprogramarCita(citaId, fecha, hora, uid) {
       horaHasta,
       tipoConsulta: cita.tipoConsulta || cita.area || "Nutrición",
       excluirCitaId: citaId,
-      transaction,
     });
     const estadoNuevo = disponible ? "Pendiente" : "En Revisión";
     const observacionNueva = disponible
