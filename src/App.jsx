@@ -18,6 +18,7 @@ import TramitesListPage from "./modules/tramites/TramitesListPage";
 import TramiteFormPage from "./modules/tramites/TramiteFormPage";
 import TramiteDetailPage from "./modules/tramites/TramiteDetailPage";
 import HistorialTomasPage from "./modules/tramites/HistorialTomasPage";
+import ChatTramitesPage, { BandejaChatTramites } from "./modules/tramites/ChatTramitesPage";
 import NutricionRoutes from "./modules/nutricion/NutricionRoutes";
 import MedicamentosRoutes from "./modules/medicamentos/MedicamentosRoutes";
 import { Navbar } from "./shared/components/Navbar";
@@ -147,6 +148,7 @@ function AppLayout() {
               </ProtectedRoute>
             }
           />
+          <Route path="/admin/chats" element={<ProtectedRoute soloAdmin><BandejaChatTramites /></ProtectedRoute>} />
           <Route
             path="/about"
             element={
@@ -229,6 +231,7 @@ function AppLayout() {
             }
           />
           <Route path="/tramites/nuevo" element={<ProtectedRoute soloCiudadano={true}><TramiteFormPage /></ProtectedRoute>} />
+          <Route path="/tramites/chat/:proveedor" element={<ProtectedRoute soloCiudadano><ChatTramitesPage /></ProtectedRoute>} />
           <Route path="/tramites/:tramiteId" element={<ProtectedRoute soloCiudadano={true}><TramiteDetailPage /></ProtectedRoute>} />
           <Route path="/tramites/*" element={<ProtectedRoute soloCiudadano={true}><NotFoundPage /></ProtectedRoute>} />
           <Route path="/medicamentos/historial" element={<ProtectedRoute soloCiudadano={true}><HistorialTomasPage /></ProtectedRoute>} />
