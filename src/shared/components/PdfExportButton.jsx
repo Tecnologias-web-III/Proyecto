@@ -1,7 +1,11 @@
 import { jsPDF } from "jspdf";
 
-export default function PdfExportButton({ title = "Reporte", data = "" }) {
-  const exportPdf = () => {
+export default function PdfExportButton({ title = "Reporte", data = "", onExport, className = "btn-secondary", children, disabled = false }) {
+  const exportPdf = async () => {
+    if (onExport) {
+      await onExport();
+      return;
+    }
     const pdf = new jsPDF();
     const contenido =
       typeof data === "string" ? data : JSON.stringify(data, null, 2) || "";
@@ -29,5 +33,5 @@ export default function PdfExportButton({ title = "Reporte", data = "" }) {
     pdf.save(`${nombreArchivo}.pdf`);
   };
 
-  return <button type="button" onClick={exportPdf}>Exportar PDF</button>;
+  return <button type="button" className={className} onClick={exportPdf} disabled={disabled}>{children || "Exportar PDF"}</button>;
 }

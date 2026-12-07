@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import ConfirmDialog from "../../shared/components/ConfirmDialog";
 import { useAuth } from "../auth/AuthContext";
 import { confirmarIncidencia, eliminarReporte, esPropietarioReporte, fechaVisible, obtenerReporte } from "./infraestructuraData";
+import ReportesPdfView from "./ReportesPdfView";
 
 export default function ReporteDetailPage() {
   const { user } = useAuth();
@@ -75,7 +76,7 @@ export default function ReporteDetailPage() {
             <button type="button" className="btn-secondary" disabled={yaConfirmo || confirmandoIncidencia} onClick={confirmarComoVecino}>{yaConfirmo ? "Ya confirmaste esta incidencia" : confirmandoIncidencia ? "Guardando…" : "+1 Vecino afectado"}</button>
           </div>
           {errorConfirmacion && <p className="alert-error" role="alert">{errorConfirmacion}</p>}
-          {esMio && <div className="infra-actions"><Link className="btn-primary" to={`/infraestructura/reportes/editar/${reporte.id}`}>Editar reporte</Link><button className="btn-danger" onClick={() => setEliminar(true)}>Eliminar reporte</button></div>}
+          <div className="infra-actions"><ReportesPdfView reporte={reporte} />{esMio && <><Link className="btn-primary" to={`/infraestructura/reportes/editar/${reporte.id}`}>Editar reporte</Link><button className="btn-danger" onClick={() => setEliminar(true)}>Eliminar reporte</button></>}</div>
         </div>
         {reporte.fotoURL && (
           <button type="button" className="infra-image-button" onClick={() => setImagenAmpliada(true)} aria-label="Ampliar imagen del reporte">
