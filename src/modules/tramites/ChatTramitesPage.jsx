@@ -4,7 +4,7 @@ import { Send } from "lucide-react";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
 import { useAuth } from "../auth/AuthContext";
-import { coleccionChat, enviarMensaje, LIMITE_MENSAJE_CHAT, observarMensajes, proveedorDeTramite, proveedoresChat } from "./chatTramitesData";
+import { chatEnAtencion, coleccionChat, enviarMensaje, LIMITE_MENSAJE_CHAT, observarMensajes, proveedorDeTramite, proveedoresChat } from "./chatTramitesData";
 import { mostrarFecha } from "./tramitesData";
 import { codigoVisible } from "./comprobanteTramite";
 import { useRegistrosTramites } from "./useRegistrosTramites";
@@ -39,7 +39,7 @@ function usarDocumentos(consultar, clave) {
   };
 }
 
-function Chat({ referencia, proveedor, uid, nombre, ciudadanoId }) {
+function Chat({ referencia, proveedor, uid, nombre, ciudadanoId, habilitado }) {
   const [suscribir] = useState(() => (recibir, fallar) => observarMensajes(referencia, recibir, fallar));
   const mensajes = usarDocumentos(suscribir, referencia.path);
   const [texto, setTexto] = useState("");
@@ -53,7 +53,7 @@ function Chat({ referencia, proveedor, uid, nombre, ciudadanoId }) {
 
   async function enviar(event) {
     event.preventDefault();
-    if (enviando || !texto.trim()) return;
+    if (!habilitado || enviando || !texto.trim()) return;
     setEnviando(true);
     setError("");
     try {
@@ -87,15 +87,16 @@ function Chat({ referencia, proveedor, uid, nombre, ciudadanoId }) {
           </article>
         ))}
       </div>
+      {!habilitado && <p className="text-muted" role="status">El chat solo admite mensajes mientras el caso está En Atención.</p>}
       <form onSubmit={enviar} className="chat-form">
         <label htmlFor="chat-mensaje">Mensaje</label>
         <textarea id="chat-mensaje" onChange={(event) => setTexto(event.target.value)}
-          value={texto} maxLength={LIMITE_MENSAJE_CHAT} rows={3} disabled={enviando} required
+          value={texto} maxLength={LIMITE_MENSAJE_CHAT} rows={3} disabled={enviando || !habilitado} required
           aria-describedby="chat-caracteres" />
         <small id="chat-caracteres" className="chat-caracteres">
           {texto.length}/{LIMITE_MENSAJE_CHAT}
         </small>
-        <button className="btn-primary" type="submit" disabled={enviando || !texto.trim()}>
+        <button className="btn-primary" type="submit" disabled={!habilitado || enviando || !texto.trim()}>
           <Send size={16} aria-hidden="true" /> {enviando ? "Enviando…" : "Enviar mensaje"}
         </button>
         {error && <p role="alert">{error}</p>}
@@ -163,7 +164,8 @@ function ChatCiudadano({ proveedor, canal, uid, nombre }) {
       {(registro || tramite) && <p>Atención: {(registro || tramite).asignadoANombre || canal.nombre}</p>}
       {esperando || !disponible
         ? <p role="status">{esperando ? "Cargando caso…" : tramites.error || errorCaso ? "No se pudo consultar este caso." : "Este caso no está disponible para tu cuenta."}</p>
-        : <Chat key={referencia.path} referencia={referencia} proveedor={canal.nombre} uid={uid} nombre={nombre} />}
+        : <Chat key={referencia.path} referencia={referencia} proveedor={canal.nombre} uid={uid} nombre={nombre}
+          habilitado={chatEnAtencion(registro || tramite) && (!tramite || chatEnAtencion(tramite))} />}
     </section>
   );
 }
@@ -241,10 +243,20 @@ function ChatAdministrativo({ proveedor, tipo, id, uid }) {
   const [suscribir] = useState(() => (recibir, fallar) => onSnapshot(referencia,
     (snapshot) => recibir(snapshot.exists() ? snapshot.data() : null), fallar));
   const conversacion = usarDocumentos(suscribir, referencia.path);
+  const [suscribirCaso] = useState(() => (recibir, fallar) => {
+    if (tipo === "canales") {
+      recibir(null);
+      return;
+    }
+    const origen = tipo === "tramites" ? "tramites_comunidad" : proveedoresChat[proveedor].coleccion;
+    return onSnapshot(doc(db, origen, id), (snapshot) => recibir(snapshot.data()), fallar);
+  });
+  const caso = usarDocumentos(suscribirCaso, referencia.path);
   if (conversacion.cargando) return <p role="status">Cargando conversación…</p>;
   if (conversacion.error) return <p role="alert">No se pudo abrir la conversación. <button type="button"
     onClick={conversacion.reintentar}>Reintentar</button></p>;
   if (!conversacion.datos) return <p role="status">El ciudadano todavía no ha enviado mensajes sobre este caso.</p>;
   return <Chat referencia={referencia} uid={uid} nombre={conversacion.datos.ciudadanoNombre}
-    proveedor={proveedoresChat[proveedor].nombre} ciudadanoId={conversacion.datos.ciudadanoId} />;
+    proveedor={proveedoresChat[proveedor].nombre} ciudadanoId={conversacion.datos.ciudadanoId}
+    habilitado={chatEnAtencion(caso.datos)} />;
 }
