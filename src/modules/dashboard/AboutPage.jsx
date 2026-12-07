@@ -59,6 +59,44 @@ export function AboutPage() {
     },
   ];
 
+  const tecnologias = [
+    {
+      titulo: "Frontend",
+      etiquetas: [
+        { nombre: "React", tema: "blue" },
+        { nombre: "Vite", tema: "green" },
+        { nombre: "React Router", tema: "blue" },
+      ],
+      descripcion: "Interfaz modular y rutas por rol",
+    },
+    {
+      titulo: "Servicios Firebase",
+      etiquetas: [
+        { nombre: "Authentication", tema: "green" },
+        { nombre: "Firestore", tema: "blue" },
+        { nombre: "Hosting", tema: "green" },
+        { nombre: "Cloud Messaging", tema: "blue" },
+        { nombre: "Storage", tema: "green" },
+      ],
+    },
+    {
+      titulo: "Almacenamiento y Reportes",
+      etiquetas: [
+        { nombre: "Supabase Storage", tema: "blue" },
+        { nombre: "Reportes PDF", tema: "green" },
+      ],
+      descripcion: "Respaldo de evidencias y exportación",
+    },
+    {
+      titulo: "Control de Versiones",
+      etiquetas: [
+        { nombre: "Git", tema: "blue" },
+        { nombre: "GitHub", tema: "green" },
+      ],
+      descripcion: "Desarrollo colaborativo y ramas",
+    },
+  ];
+
   return (
     <div className="page-container about-page">
       <section className="about-hero">
@@ -105,6 +143,33 @@ export function AboutPage() {
                 {integrante.area}
               </span>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section
+        className="about-team-section about-tech-section"
+        aria-labelledby="technologies-heading"
+      >
+        <div className="section-heading">
+          <h2 id="technologies-heading">Tecnologías aplicadas</h2>
+        </div>
+        <div className="technology-grid">
+          {tecnologias.map((categoria) => (
+            <article className="technology-card" key={categoria.titulo}>
+              <h3>{categoria.titulo}</h3>
+              <div className="technology-tags">
+                {categoria.etiquetas.map((etiqueta) => (
+                  <span
+                    className={`technology-tag technology-tag-${etiqueta.tema}`}
+                    key={etiqueta.nombre}
+                  >
+                    {etiqueta.nombre}
+                  </span>
+                ))}
+              </div>
+              {categoria.descripcion && <p>{categoria.descripcion}</p>}
+            </article>
           ))}
         </div>
       </section>
