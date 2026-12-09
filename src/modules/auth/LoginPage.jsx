@@ -4,11 +4,13 @@ import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { auth, db, googleProvider } from "../../config/firebaseConfig";
+import { CUENTA_INHABILITADA_ERROR, useAuth } from "./AuthContext";
 import { AuthCarousel } from "./AuthCarousel";
 import { GoogleIcon } from "../../shared/components/GoogleIcon";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { authError, clearAuthError, setAuthError, verificarCuentaActiva } = useAuth();
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [mostrarPassword, setMostrarPassword] = useState(false);
@@ -35,26 +37,34 @@ export function LoginPage() {
 
   const handleLoginCorreo = async (e) => {
     e.preventDefault();
+    clearAuthError();
     setError("");
     setCargando(true);
 
     try {
-      await signInWithEmailAndPassword(auth, correo, password);
+      const resultado = await signInWithEmailAndPassword(auth, correo, password);
+      if (!await verificarCuentaActiva(resultado.user)) return;
       navigate("/dashboard");
-    } catch {
-      setError("El correo o la contraseña son incorrectos.");
+    } catch (err) {
+      if (err.code === "auth/user-disabled") {
+        setAuthError(CUENTA_INHABILITADA_ERROR);
+      } else {
+        setError("El correo o la contraseña son incorrectos.");
+      }
     } finally {
       setCargando(false);
     }
   };
 
   const handleLoginGoogle = async () => {
+    clearAuthError();
     setError("");
     setCargando(true);
 
     try {
       const resultado = await signInWithPopup(auth, googleProvider);
       await asegurarPerfilGoogle(resultado.user);
+      if (!await verificarCuentaActiva(resultado.user)) return;
       navigate("/dashboard");
     } catch (err) {
       if (err.code === "auth/popup-closed-by-user") {
@@ -63,6 +73,8 @@ export function LoginPage() {
         setError("El navegador bloqueó la ventana emergente. Permite pop-ups e intenta de nuevo.");
       } else if (err.code === "auth/operation-not-allowed") {
         setError("El proveedor de Google no está habilitado en Firebase Authentication.");
+      } else if (err.code === "auth/user-disabled") {
+        setAuthError(CUENTA_INHABILITADA_ERROR);
       } else {
         setError(`Error al iniciar con Google (${err.code || "desconocido"}).`);
       }
@@ -85,7 +97,9 @@ export function LoginPage() {
             <p>Ingresa a tu cuenta para continuar.</p>
           </div>
 
-          {error && <div className="alert-error">{error}</div>}
+          {(authError || error) && (
+            <div className="alert-error" role="alert">{authError || error}</div>
+          )}
 
           <form onSubmit={handleLoginCorreo} className="form-stack">
             <div className="form-group">
@@ -96,7 +110,11 @@ export function LoginPage() {
                   id="correo"
                   type="email"
                   value={correo}
-                  onChange={(e) => setCorreo(e.target.value)}
+                  onChange={(e) => {
+                    setCorreo(e.target.value);
+                    setError("");
+                    clearAuthError();
+                  }}
                   placeholder="tu-correo@ejemplo.com"
                   required
                 />
@@ -111,7 +129,11 @@ export function LoginPage() {
                   id="password"
                   type={mostrarPassword ? "text" : "password"}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError("");
+                    clearAuthError();
+                  }}
                   placeholder="Ingresa tu contraseña"
                   required
                 />

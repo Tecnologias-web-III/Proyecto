@@ -1,4 +1,4 @@
-import"./firebase-auth-DTyjHgXB.js";import{r}from"./firebase-shared-Dyc5J7_U.js";import"./firebase-firestore-DxhOkTf6.js";var e="firebase",i="9.23.0";/**
+import"./firebase-auth-DTyjHgXB.js";import{r}from"./firebase-shared-Dyc5J7_U.js";import"./firebase-firestore-SLblumEb.js";var e="firebase",i="9.23.0";/**
  * @license
  * Copyright 2020 Google LLC
  *

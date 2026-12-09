@@ -6,7 +6,11 @@ import {
   Navigate,
   useLocation,
 } from "react-router-dom";
-import { AuthProvider, useAuth } from "./modules/auth/AuthContext";
+import {
+  AuthProvider,
+  CUENTA_INHABILITADA_ERROR,
+  useAuth,
+} from "./modules/auth/AuthContext";
 import { AuthLoadingScreen, ProtectedRoute } from "./modules/auth/ProtectedRoute";
 import { LoginPage } from "./modules/auth/LoginPage";
 import { RegisterPage } from "./modules/auth/RegisterPage";
@@ -57,13 +61,13 @@ function ModuloEnDesarrollo({ titulo, responsable, descripcion, children }) {
 }
 
 function GuestRoute({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, authError } = useAuth();
 
   if (loading) {
     return <AuthLoadingScreen />;
   }
 
-  if (user) {
+  if (user && authError !== CUENTA_INHABILITADA_ERROR) {
     return <Navigate to="/" replace />;
   }
 
@@ -99,8 +103,16 @@ function AppLayout() {
   const mostrarFooter =
     Boolean(user) && !["/login", "/register"].includes(location.pathname);
 
-  if (loading || authError) {
+  if (loading) {
     return <AuthLoadingScreen error={authError} />;
+  }
+
+  if (authError && authError !== CUENTA_INHABILITADA_ERROR) {
+    return <AuthLoadingScreen error={authError} />;
+  }
+
+  if (authError === CUENTA_INHABILITADA_ERROR && location.pathname !== "/login") {
+    return <Navigate to="/login" replace />;
   }
 
   return (
