@@ -23,6 +23,8 @@ import { auth, db } from "../../config/firebaseConfig";
 const AuthContext = createContext(null);
 const SESSION_TIMEOUT_MS = 15 * 60 * 1000;
 const ACTIVITY_STORAGE_PREFIX = "auth:last-activity:";
+export const CUENTA_INHABILITADA_ERROR =
+  "Tu cuenta ha sido inhabilitada por un administrador. Contacta al centro de atención para más información.";
 const ROLES = new Set([
   "ciudadano",
   "admin_municipal",
@@ -41,6 +43,13 @@ let persistencePromise;
 function normalizarRol(rol) {
   const valor = typeof rol === "string" ? rol.trim().toLowerCase() : "";
   return ROLES.has(valor) ? valor : "ciudadano";
+}
+
+function cuentaInhabilitada(perfil) {
+  const estado = typeof perfil?.estado === "string"
+    ? perfil.estado.trim().toLowerCase()
+    : "";
+  return perfil?.activo === false || ["inactivo", "deshabilitado"].includes(estado);
 }
 
 export async function verificarUltimaCuentaInstitucional(rol) {
@@ -75,6 +84,15 @@ export function AuthProvider({ children }) {
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
+
+  const verificarCuentaActiva = async (firebaseUser) => {
+    const userSnap = await getDoc(doc(db, "usuarios", firebaseUser.uid));
+    if (!userSnap.exists() || !cuentaInhabilitada(userSnap.data())) return true;
+
+    setAuthError(CUENTA_INHABILITADA_ERROR);
+    await signOut(auth);
+    return false;
+  };
 
   const cargarPerfilFirestore = async (firebaseUser) => {
     if (!firebaseUser) {
@@ -144,12 +162,18 @@ export function AuthProvider({ children }) {
         unsubscribePerfil?.();
         unsubscribePerfil = null;
         setLoading(true);
-        setAuthError("");
         setUser(currentUser);
         setUserData(null);
         try {
           const resultadoPerfil = await cargarPerfilFirestore(currentUser);
           if (!sigueVigente(revision)) return;
+          if (cuentaInhabilitada(resultadoPerfil.perfil)) {
+            setAuthError(CUENTA_INHABILITADA_ERROR);
+            signOut(auth).catch((error) => {
+              console.error("No se pudo cerrar la sesión de una cuenta inhabilitada:", error);
+            });
+            return;
+          }
           setUserData(resultadoPerfil.perfil);
           if (currentUser) {
             unsubscribePerfil = onSnapshot(
@@ -157,6 +181,13 @@ export function AuthProvider({ children }) {
               (snapshot) => {
                 if (!sigueVigente(revision)) return;
                 const perfilActualizado = snapshot.exists() ? snapshot.data() : null;
+                if (cuentaInhabilitada(perfilActualizado)) {
+                  setAuthError(CUENTA_INHABILITADA_ERROR);
+                  signOut(auth).catch((error) => {
+                    console.error("No se pudo cerrar la sesión de una cuenta inhabilitada:", error);
+                  });
+                  return;
+                }
                 setUserData(perfilActualizado && resultadoPerfil.especialista
                   ? {
                     ...perfilActualizado,
@@ -295,7 +326,6 @@ export function AuthProvider({ children }) {
       const resultadoPerfil = await cargarPerfilFirestore(currentUser);
       if (auth.currentUser?.uid === currentUser.uid) {
         setUserData(resultadoPerfil.perfil);
-        setAuthError("");
       }
     }
   };
@@ -397,6 +427,8 @@ export function AuthProvider({ children }) {
         nombreEnte,
         loading,
         authError,
+        clearAuthError: () => setAuthError(""),
+        verificarCuentaActiva,
         logout,
         refreshUserData,
         deleteAccount,

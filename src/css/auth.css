@@ -383,6 +383,11 @@
   box-shadow: none;
 }
 
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 .auth-form-box .auth-input-wrap select {
   width: 100%;
   min-width: 0;
