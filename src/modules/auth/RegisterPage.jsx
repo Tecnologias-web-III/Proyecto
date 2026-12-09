@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   createUserWithEmailAndPassword,
@@ -25,6 +25,7 @@ import {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const confirmarPasswordRef = useRef(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [provincia, setProvincia] = useState("Alajuela");
@@ -149,6 +150,7 @@ export function RegisterPage() {
                   id="nombre"
                   type="text"
                   value={nombre}
+                  autoComplete="name"
                   onChange={(e) => setNombre(e.target.value)}
                   placeholder="Tu nombre completo"
                   required
@@ -165,6 +167,7 @@ export function RegisterPage() {
                     id="telefono"
                     type="tel"
                     value={telefono}
+                    autoComplete="tel"
                     onChange={(e) => setTelefono(e.target.value)}
                     placeholder="Teléfono"
                     required
@@ -226,6 +229,7 @@ export function RegisterPage() {
                   id="correo"
                   type="email"
                   value={correo}
+                  autoComplete="email"
                   onChange={(e) => setCorreo(e.target.value)}
                   placeholder="tu-correo@ejemplo.com"
                   required
@@ -235,14 +239,21 @@ export function RegisterPage() {
 
             <div className="form-row auth-password-row">
               <div className="form-group">
-                <label htmlFor="password">Contraseña</label>
+                <label htmlFor="register-password">Contraseña</label>
                 <div className="auth-input-wrap">
                   <LockKeyhole className="auth-input-icon" size={18} aria-hidden="true" />
                   <input
-                    id="password"
+                    id="register-password"
+                    name="register-password"
                     type={mostrarPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        confirmarPasswordRef.current?.focus();
+                      }
+                    }}
                     placeholder="Mínimo 6 caracteres"
                     autoComplete="new-password"
                     minLength={6}
@@ -251,6 +262,7 @@ export function RegisterPage() {
                   <button
                     type="button"
                     className="auth-password-toggle"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setMostrarPassword((mostrar) => !mostrar)}
                     aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                     aria-pressed={mostrarPassword}
@@ -265,11 +277,13 @@ export function RegisterPage() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="confirmarPassword">Confirmar contraseña</label>
+                <label htmlFor="register-confirm-password">Confirmar contraseña</label>
                 <div className="auth-input-wrap">
                   <LockKeyhole className="auth-input-icon" size={18} aria-hidden="true" />
                   <input
-                    id="confirmarPassword"
+                    id="register-confirm-password"
+                    name="register-confirm-password"
+                    ref={confirmarPasswordRef}
                     type={mostrarConfirmarPassword ? "text" : "password"}
                     value={confirmarPassword}
                     onChange={(e) => setConfirmarPassword(e.target.value)}
@@ -281,6 +295,7 @@ export function RegisterPage() {
                   <button
                     type="button"
                     className="auth-password-toggle"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() =>
                       setMostrarConfirmarPassword((mostrar) => !mostrar)
                     }
